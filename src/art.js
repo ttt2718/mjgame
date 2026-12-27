@@ -1,4 +1,5 @@
 const icons={
+  rotate:'<rect x="2" y="7" width="18" height="12" rx="2"/><path d="M5 10v6M12 3h5a5 5 0 0 1 5 5M14 1l-2 2 2 2"/>',
   play:'<rect x="4" y="2" width="13" height="18" rx="3"/><path d="M8 22h9a3 3 0 0 0 3-3V6M10.5 7v8M7 11h7"/>',
   scan:'<path d="M3 8V5a2 2 0 0 1 2-2h3m8 0h3a2 2 0 0 1 2 2v3M3 16v3a2 2 0 0 0 2 2h3m8 0h3a2 2 0 0 0 2-2v-3M2 12h20M8 8h8M8 16h8"/>',
   lessons:'<path d="M12 6c-3-2-6-2.6-10-2v15c4-.8 7-.3 10 1.5 3-1.8 6-2.3 10-1.5V4c-4-.6-7 0-10 2v14.5"/>',

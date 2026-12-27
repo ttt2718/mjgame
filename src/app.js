@@ -128,12 +128,16 @@ function send(action){
  }
  move('act',action)
 }
+const portrait=matchMedia('(orientation: portrait)')
+const rotated=()=>portrait.matches && document.body.classList.contains('landscape')
+const handAxis=e=>rotated()?e.clientY:e.clientX
 function header(){
  const buttons={play:'对局',scan:'读牌器',lessons:'进阶课',replay:'复盘'}
  $('#header').innerHTML=`<div class="top">
  ${act('tab:play',logo+'<span>雀研<small>RIICHI LAB</small></span>','brand','雀研 · 返回牌桌')}
  <nav>${Object.entries(buttons).map(([k,t])=>act('tab:'+k,icon(k,19)+t,k===u.tab?'on':'')).join('')}</nav>
  <div class="tools">${act('offline','<i></i>'+(offline?'离线就绪':model===false?'规则模式':model&&!durable?'缓存不足':'离线安装'),'offline '+(offline?'ready':''))}
+ ${act('landscape',icon('rotate',18)+(document.body.classList.contains('landscape')?'还原':'横屏'),'turnscreen',document.body.classList.contains('landscape')?'恢复自动方向':'切换横屏')}
  ${act('sound',icon(prefs.sound?'sound':'mute',21),'icon',prefs.sound?'静音':'打开音效')}${act('settings',icon('gear',22),'icon','设置')}
  ${act('new',icon('plus',17)+' 新对局','newgame')}</div></div>`
 }
@@ -248,6 +252,7 @@ function prefsChange(){put('prefs',prefs);paint()}
 function handle(k,v){
  const n=Number(v),m=u.manual
  switch(k) {
+ case 'landscape':document.body.classList.toggle('landscape');header();return
  case 'tab':if(g)setTab(v);return
  case 'close':return open('')
  case 'retry':if(!busy)location.reload();return
@@ -309,25 +314,28 @@ function preview(index){
  if(!b)return
  touch.index=index;touch.shown=true
  let zoom=$('#zoom')
- if(!zoom){zoom=document.createElement('div');zoom.id='zoom';document.body.appendChild(zoom)}
+ if(!zoom){zoom=document.createElement('div');zoom.id='zoom';$('#app').appendChild(zoom)}
  const rect=b.getBoundingClientRect(),t=g.hand[index]
  zoom.innerHTML=tile(t)+'<b>'+tileName(t)+'</b>'
- zoom.style.left=Math.max(40,Math.min(innerWidth-40,rect.x+rect.width/2))+'px'
- zoom.style.top=(rect.top-13)+'px'
+ const app=$('#app'),area=app.getBoundingClientRect()
+ const x=rotated()?rect.top+rect.height/2-area.top:rect.left+rect.width/2-area.left
+ const y=rotated()?area.right-rect.right:rect.top-area.top
+ zoom.style.left=Math.max(40,Math.min(app.clientWidth-40,x))+'px'
+ zoom.style.top=(y-13)+'px'
 }
 document.addEventListener('pointerdown',e=>{
  ignoreOnce=false
  const b=e.target.closest('.piece.legal')
  if(!b||e.pointerType!=='touch'||busy||!e.isPrimary)return
- touch={x:e.clientX,index:+b.dataset.do.split(':')[1],id:e.pointerId}
+ touch={x:handAxis(e),index:+b.dataset.do.split(':')[1],id:e.pointerId}
  touch.timer=setTimeout(()=>{if(touch)preview(touch.index)},225)
 })
 document.addEventListener('pointermove',e=>{
- if(!touch||e.pointerId!==touch.id||(!touch.shown&&Math.abs(e.clientX-touch.x)<5))return
+ if(!touch||e.pointerId!==touch.id||(!touch.shown&&Math.abs(handAxis(e)-touch.x)<5))return
  const pieces=[...document.querySelectorAll('.piece.legal')]
  let closest=Infinity,idx=touch.index
  for(const b of pieces){
-  const r=b.getBoundingClientRect(),d=Math.abs(r.left+r.width/2-e.clientX)
+  const r=b.getBoundingClientRect(),d=Math.abs((rotated()?r.top+r.height/2:r.left+r.width/2)-handAxis(e))
   if(d<closest){closest=d;idx=+b.dataset.do.split(':')[1]}
  }
  if(!touch.shown||idx!==touch.index)preview(idx)
