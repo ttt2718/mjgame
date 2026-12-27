@@ -1,0 +1,491 @@
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -2 +2 @@
+-name = "libriichi"
++name = "mjgame-encoder"
+@@ -9 +9 @@
+-crate-type = ["cdylib", "rlib"]
++crate-type = ["cdylib"]
+@@ -11,0 +12 @@
++ahash = { version = "0.8", default-features = false, features = ["std", "no-rng"] }
+@@ -13,2 +14,6 @@
+-log = "0.4"
+-pyo3-log = "0.12"
++boomphf = { version = "0.6", default-features = false }
++byteorder = "1"
++derivative = "2"
++flate2 = "1"
++ndarray = "0.16"
++serde = { version = "1", features = ["derive"] }
+@@ -16,17 +21 @@
+-boomphf = "0.6"
+-byteorder = "1"
+-rayon = "1"
+-ndarray = "0.16"
+-numpy = "0.25"
+-serde_with = "3"
+-rand = "0.9"
+-rand_chacha = "0.9"
+-flate2 = "1"
+-sha3 = "0.10"
+-glob = "0.3"
+-derivative = "2"
+-ahash = "0.8"
+-parking_lot = "0.12"
+-crossbeam = "0.8"
+-pyo3 = { version = "0.25", features = ["auto-initialize", "multiple-pymethods", "anyhow"] }
+-indicatif = { version = "0.17", features = ["rayon"] }
++serde_with = { version = "3", default-features = false, features = ["macros"] }
+@@ -34,13 +22,0 @@
+-serde = { version = "1", features = ["derive"] }
+-derive_more = { version = "2", features = ["add", "add_assign", "sum"] }
+-mimalloc = { version = "0.1", default-features = false, optional = true }
+-
+-[build-dependencies]
+-pyo3-build-config = "0.25"
+-
+-[dev-dependencies]
+-criterion = "0.6"
+-
+-[[bench]]
+-name = "bench"
+-harness = false
+@@ -49,4 +24,0 @@
+-default = ["pymod", "mimalloc"]
+-mimalloc = ["dep:mimalloc"]
+-pymod = ["pyo3/extension-module"]
+-abi3 = ["pyo3/abi3"]
+@@ -53,0 +26,7 @@
++
++[profile.release]
++opt-level = 3
++lto = true
++codegen-units = 1
++panic = "abort"
++strip = "symbols"
+--- a/src/consts.rs
++++ b/src/consts.rs
+@@ -1 +1 @@
+-use crate::py_helper::add_submodule;
++// Adapted for mjgame 2026-12-27: removed Python bindings for WebAssembly.
+@@ -3 +2,0 @@
+-use pyo3::prelude::*;
+@@ -18 +16,0 @@
+-#[pyfunction]
+@@ -30 +27,0 @@
+-#[pyfunction]
+@@ -39,14 +35,0 @@
+-
+-pub(crate) fn register_module(
+-    py: Python<'_>,
+-    prefix: &str,
+-    super_mod: &Bound<'_, PyModule>,
+-) -> PyResult<()> {
+-    let m = PyModule::new(py, "consts")?;
+-    m.add_function(wrap_pyfunction!(obs_shape, &m)?)?;
+-    m.add_function(wrap_pyfunction!(oracle_obs_shape, &m)?)?;
+-    m.add("MAX_VERSION", MAX_VERSION)?;
+-    m.add("ACTION_SPACE", ACTION_SPACE)?;
+-    m.add("GRP_SIZE", GRP_SIZE)?;
+-    add_submodule(py, prefix, super_mod, &m)
+-}
+--- a/src/lib.rs
++++ b/src/lib.rs
+@@ -1,95 +1,3 @@
+-#![allow(clippy::manual_range_patterns)] // because of matches_tu8
+-#![deny(
+-    rust_2018_idioms,
+-    let_underscore_drop,
+-    clippy::assertions_on_result_states,
+-    clippy::bool_to_int_with_if,
+-    clippy::borrow_as_ptr,
+-    clippy::cloned_instead_of_copied,
+-    clippy::create_dir,
+-    clippy::debug_assert_with_mut_call,
+-    clippy::default_union_representation,
+-    clippy::deref_by_slicing,
+-    clippy::derive_partial_eq_without_eq,
+-    clippy::empty_drop,
+-    clippy::empty_line_after_outer_attr,
+-    clippy::empty_structs_with_brackets,
+-    clippy::equatable_if_let,
+-    clippy::expl_impl_clone_on_copy,
+-    clippy::explicit_deref_methods,
+-    clippy::explicit_into_iter_loop,
+-    clippy::explicit_iter_loop,
+-    clippy::filetype_is_file,
+-    clippy::filter_map_next,
+-    clippy::flat_map_option,
+-    clippy::float_cmp,
+-    clippy::float_cmp_const,
+-    clippy::format_push_string,
+-    clippy::from_iter_instead_of_collect,
+-    clippy::get_unwrap,
+-    clippy::implicit_clone,
+-    clippy::implicit_saturating_sub,
+-    clippy::imprecise_flops,
+-    clippy::index_refutable_slice,
+-    clippy::inefficient_to_string,
+-    clippy::invalid_upcast_comparisons,
+-    clippy::iter_on_empty_collections,
+-    clippy::iter_on_single_items,
+-    clippy::large_types_passed_by_value,
+-    clippy::let_unit_value,
+-    clippy::lossy_float_literal,
+-    clippy::macro_use_imports,
+-    clippy::manual_assert,
+-    clippy::manual_clamp,
+-    clippy::manual_instant_elapsed,
+-    clippy::manual_let_else,
+-    clippy::manual_ok_or,
+-    clippy::manual_string_new,
+-    clippy::map_unwrap_or,
+-    clippy::match_bool,
+-    clippy::match_same_arms,
+-    clippy::missing_const_for_fn,
+-    clippy::mut_mut,
+-    clippy::mutex_atomic,
+-    clippy::mutex_integer,
+-    clippy::naive_bytecount,
+-    clippy::needless_bitwise_bool,
+-    clippy::needless_collect,
+-    clippy::needless_continue,
+-    clippy::nonstandard_macro_braces,
+-    clippy::or_fun_call,
+-    clippy::path_buf_push_overwrite,
+-    clippy::ptr_as_ptr,
+-    clippy::range_minus_one,
+-    clippy::range_plus_one,
+-    clippy::redundant_else,
+-    clippy::rest_pat_in_fully_bound_structs,
+-    clippy::semicolon_if_nothing_returned,
+-    clippy::significant_drop_in_scrutinee,
+-    clippy::str_to_string,
+-    clippy::string_add,
+-    clippy::string_add_assign,
+-    clippy::string_lit_as_bytes,
+-    clippy::string_to_string,
+-    clippy::suboptimal_flops,
+-    clippy::suspicious_to_owned,
+-    clippy::trait_duplication_in_bounds,
+-    clippy::trivially_copy_pass_by_ref,
+-    clippy::type_repetition_in_bounds,
+-    clippy::unchecked_duration_subtraction,
+-    clippy::undocumented_unsafe_blocks,
+-    clippy::unicode_not_nfc,
+-    clippy::uninlined_format_args,
+-    clippy::unnecessary_join,
+-    clippy::unnecessary_self_imports,
+-    clippy::unneeded_field_pattern,
+-    clippy::unnested_or_patterns,
+-    clippy::unseparated_literal_suffix,
+-    clippy::unused_peekable,
+-    clippy::unused_rounding,
+-    clippy::use_self,
+-    clippy::used_underscore_binding,
+-    clippy::useless_let_if_seq
+-)]
+-
+-mod arena;
++// MJGame's worker-local bridge to Equim-chan/Mortal. AGPL-3.0-or-later.
++// The web worker provides the record visible to just one player. No RNG,
++// clock, files, network or other host functions are imported.
+@@ -98 +5,0 @@
+-mod dataset;
+@@ -100 +6,0 @@
+-mod py_helper;
+@@ -103,2 +8,0 @@
+-
+-// pub for bins
+@@ -107 +10,0 @@
+-pub mod stat;
+@@ -109,3 +11,0 @@
+-
+-// pub for non-cfg(test) tests
+-pub mod agent;
+@@ -113,2 +12,0 @@
+-
+-// pub for benchmarks
+@@ -118 +16,4 @@
+-use pyo3::prelude::*;
++use std::cell::RefCell;
++use anyhow::{ensure, Result};
++use state::PlayerState;
++use mjai::Event;
+@@ -120,3 +21,3 @@
+-#[cfg(feature = "mimalloc")]
+-#[global_allocator]
+-static GLOBAL: mimalloc::MiMalloc = mimalloc::MiMalloc;
++const CAPACITY: usize = 65536;
++const FEATURES: usize = consts::obs_shape(4).0 * 34;
++const MASK_LEN: usize = consts::ACTION_SPACE;
+@@ -124,16 +25,6 @@
+-/// This module provides implementations of the riichi mahjong including the
+-/// following features:
+-///
+-/// - The core feature - player state maintenance driven by mjai events (via
+-///   `state.PlayerState`).
+-/// - Read mjai logs and produce a batch of instances for training (via
+-///   `dataset`).
+-/// - Self-play under standard Tenhou rules (via `arena`).
+-/// - Definitions of observation and action space for Mortal (via `consts`).
+-/// - Statistical works on mjai logs (via `stat.Stat`).
+-/// - mjai interface (via `mjai.Bot`).
+-#[pymodule]
+-fn libriichi(py: Python<'_>, m: &Bound<'_, PyModule>) -> PyResult<()> {
+-    pyo3_log::init();
+-    algo::shanten::ensure_init();
+-    algo::agari::ensure_init();
++struct Buffers {
++    input: Vec<u8>,
++    obs: Vec<f32>,
++    mask: [u8; MASK_LEN],
++    err: String,
++}
+@@ -141,7 +32,27 @@
+-    let name = m.name()?;
+-    let name = name.extract()?;
+-    if cfg!(debug_assertions) {
+-        eprintln!("{name}: this is a debug build.");
+-        m.add("__profile__", "debug")?;
+-    } else {
+-        m.add("__profile__", "release")?;
++thread_local! {
++    static BUFFERS: RefCell<Buffers> = RefCell::new(Buffers {
++        input: vec![0; CAPACITY], obs: vec![0.; FEATURES],
++        mask: [0; MASK_LEN], err: String::new(),
++    });
++}
++
++// Single-threaded worker, synchronous calls. JS reads or writes only between
++// calls, and refreshes all views after possible WebAssembly memory growth.
++#[unsafe(no_mangle)]
++pub extern "C" fn input() -> *mut u8 { BUFFERS.with_borrow_mut(|b| b.input.as_mut_ptr()) }
++#[unsafe(no_mangle)]
++pub extern "C" fn observation() -> *const f32 { BUFFERS.with_borrow(|b| b.obs.as_ptr()) }
++#[unsafe(no_mangle)]
++pub extern "C" fn mask() -> *const u8 { BUFFERS.with_borrow(|b| b.mask.as_ptr()) }
++#[unsafe(no_mangle)]
++pub extern "C" fn error() -> *const u8 { BUFFERS.with_borrow(|b| b.err.as_ptr()) }
++#[unsafe(no_mangle)]
++pub extern "C" fn error_len() -> usize { BUFFERS.with_borrow(|b| b.err.len()) }
++
++fn encode_state(b: &mut Buffers, len: usize, player: u8, version: u32, kan: bool) -> Result<bool> {
++    ensure!(player < 4 && len <= CAPACITY && (1..=4).contains(&version), "bad encoder parameters");
++    let events: Vec<Event> = serde_json::from_slice(&b.input[..len])?;
++    ensure!(matches!(events.first(), Some(Event::StartKyoku{..})), "missing start_kyoku");
++    let mut state = PlayerState::new(player);
++    for ev in &events {
++        state.update_with_keep_cans(ev, true)?;
+@@ -149 +60,7 @@
+-    m.add("__version__", env!("CARGO_PKG_VERSION"))?;
++    let (obs, mask) = state.encode_obs(version, kan);
++    b.obs[..obs.len()].copy_from_slice(obs.as_slice().unwrap());
++    for (dest, &v) in b.mask.iter_mut().zip(mask.iter()) {
++        *dest = u8::from(v);
++    }
++    Ok(state.rule_based_agari())
++}
+@@ -151,8 +68,12 @@
+-    consts::register_module(py, name, m)?;
+-    state::register_module(py, name, m)?;
+-    dataset::register_module(py, name, m)?;
+-    arena::register_module(py, name, m)?;
+-    stat::register_module(py, name, m)?;
+-    mjai::register_module(py, name, m)?;
+-
+-    Ok(())
++// -1 means invalid record, 0/1 are the upstream rule_based_agari() result.
++#[unsafe(no_mangle)]
++pub extern "C" fn encode(len: usize, player: u8, version: u32, kan: bool) -> i32 {
++    BUFFERS.with_borrow_mut(|b| {
++        match encode_state(b, len, player, version, kan) {
++            Ok(accept) => i32::from(accept),
++            Err(e) => {
++                b.err = format!("{e:#}");
++                -1
++            }
++        }
++    })
+--- a/src/mjai/mod.rs
++++ b/src/mjai/mod.rs
+@@ -1 +1 @@
+-mod bot;
++// Adapted for mjgame 2026-12-27: removed Python bindings for WebAssembly.
+@@ -5,15 +4,0 @@
+-
+-use crate::py_helper::add_submodule;
+-use bot::Bot;
+-
+-use pyo3::prelude::*;
+-
+-pub(crate) fn register_module(
+-    py: Python<'_>,
+-    prefix: &str,
+-    super_mod: &Bound<'_, PyModule>,
+-) -> PyResult<()> {
+-    let m = PyModule::new(py, "mjai")?;
+-    m.add_class::<Bot>()?;
+-    add_submodule(py, prefix, super_mod, &m)
+-}
+--- a/src/state/action.rs
++++ b/src/state/action.rs
+@@ -0,0 +1 @@
++// Adapted for mjgame 2026-12-27: removed Python bindings for WebAssembly.
+@@ -8 +8,0 @@
+-use pyo3::prelude::*;
+@@ -11 +10,0 @@
+-#[pyclass]
+@@ -14 +12,0 @@
+-    #[pyo3(get)]
+@@ -16 +13,0 @@
+-    #[pyo3(get)]
+@@ -18 +14,0 @@
+-    #[pyo3(get)]
+@@ -20 +15,0 @@
+-    #[pyo3(get)]
+@@ -22 +16,0 @@
+-    #[pyo3(get)]
+@@ -24 +17,0 @@
+-    #[pyo3(get)]
+@@ -26 +18,0 @@
+-    #[pyo3(get)]
+@@ -28 +19,0 @@
+-    #[pyo3(get)]
+@@ -30 +20,0 @@
+-    #[pyo3(get)]
+@@ -32 +21,0 @@
+-    #[pyo3(get)]
+@@ -34 +22,0 @@
+-    #[pyo3(get)]
+@@ -36 +23,0 @@
+-    #[pyo3(get)]
+@@ -39 +25,0 @@
+-    #[pyo3(get)]
+@@ -43 +28,0 @@
+-#[pymethods]
+@@ -45 +29,0 @@
+-    #[getter]
+@@ -52 +35,0 @@
+-    #[getter]
+@@ -59 +41,0 @@
+-    #[getter]
+@@ -66 +47,0 @@
+-    #[getter]
+@@ -73 +53,0 @@
+-    #[getter]
+--- a/src/state/getter.rs
++++ b/src/state/getter.rs
+@@ -0,0 +1 @@
++// Adapted for mjgame 2026-12-27: removed Python bindings for WebAssembly.
+@@ -4 +4,0 @@
+-use pyo3::prelude::*;
+@@ -6 +5,0 @@
+-#[pymethods]
+@@ -8 +6,0 @@
+-    #[getter]
+@@ -14 +11,0 @@
+-    #[getter]
+@@ -20 +16,0 @@
+-    #[getter]
+@@ -26 +21,0 @@
+-    #[getter]
+@@ -32 +26,0 @@
+-    #[getter]
+@@ -39 +32,0 @@
+-    #[getter]
+@@ -45 +37,0 @@
+-    #[getter]
+@@ -52 +43,0 @@
+-    #[getter]
+@@ -58 +48,0 @@
+-    #[getter]
+@@ -64 +53,0 @@
+-    #[getter]
+@@ -70 +58,0 @@
+-    #[getter]
+@@ -77 +64,0 @@
+-    #[getter]
+@@ -83 +69,0 @@
+-    #[getter]
+@@ -89 +74,0 @@
+-    #[getter]
+@@ -97 +81,0 @@
+-    #[pyo3(name = "last_self_tsumo")]
+@@ -102 +85,0 @@
+-    #[pyo3(name = "last_kawa_tile")]
+@@ -107 +89,0 @@
+-    #[getter]
+@@ -115 +96,0 @@
+-    #[pyo3(name = "ankan_candidates")]
+@@ -123 +103,0 @@
+-    #[pyo3(name = "kakan_candidates")]
+@@ -131 +110,0 @@
+-    #[getter]
+@@ -137 +115,0 @@
+-    #[getter]
+@@ -143 +120,0 @@
+-    #[getter]
+@@ -150 +126,0 @@
+-    #[getter]
+--- a/src/state/mod.rs
++++ b/src/state/mod.rs
+@@ -0,0 +1 @@
++// Adapted for mjgame 2026-12-27: removed Python bindings for WebAssembly.
+@@ -13 +13,0 @@
+-use crate::py_helper::add_submodule;
+@@ -17,13 +16,0 @@
+-
+-use pyo3::prelude::*;
+-
+-pub(crate) fn register_module(
+-    py: Python<'_>,
+-    prefix: &str,
+-    super_mod: &Bound<'_, PyModule>,
+-) -> PyResult<()> {
+-    let m = PyModule::new(py, "state")?;
+-    m.add_class::<ActionCandidate>()?;
+-    m.add_class::<PlayerState>()?;
+-    add_submodule(py, prefix, super_mod, &m)
+-}
+--- a/src/state/obs_repr.rs
++++ b/src/state/obs_repr.rs
+@@ -0,0 +1 @@
++// Adapted for mjgame 2026-12-27: removed Python bindings for WebAssembly.
+@@ -11,2 +11,0 @@
+-use numpy::{PyArray1, PyArray2};
+-use pyo3::prelude::*;
+@@ -776,17 +774,0 @@
+-#[pymethods]
+-impl PlayerState {
+-    /// Returns `(obs, mask)`
+-    #[pyo3(name = "encode_obs")]
+-    fn encode_obs_py<'py>(
+-        &self,
+-        version: u32,
+-        at_kan_select: bool,
+-        py: Python<'py>,
+-    ) -> (Bound<'py, PyArray2<f32>>, Bound<'py, PyArray1<bool>>) {
+-        let (obs, mask) = self.encode_obs(version, at_kan_select);
+-        let obs = PyArray2::from_owned_array(py, obs);
+-        let mask = PyArray1::from_owned_array(py, mask);
+-        (obs, mask)
+-    }
+-}
+-
+--- a/src/state/player_state.rs
++++ b/src/state/player_state.rs
+@@ -0,0 +1 @@
++// Adapted for mjgame 2026-12-27: removed Python bindings for WebAssembly.
+@@ -11 +11,0 @@
+-use pyo3::prelude::*;
+@@ -21 +20,0 @@
+-#[pyclass]
+@@ -142 +140,0 @@
+-#[pymethods]
+@@ -145 +142,0 @@
+-    #[new]
+@@ -156 +152,0 @@
+-    #[pyo3(name = "update")]
+@@ -163 +158,0 @@
+-    #[pyo3(name = "validate_reaction")]

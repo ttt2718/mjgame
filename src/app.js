@@ -13,8 +13,26 @@ const prefs={sound:true,show:true,speed:'standard',dora:true,...get('prefs',{})}
 const u={tab:'play',dialog:'',lesson:-1,answer:-1,done:get('done',{}),fromLesson:false,
  manual:get('manual',{hand:[],dora:[],visible:[],which:'hand',wind:1,round:0}),mi:0,ma:null,
  stats:get('stats',{rounds:0,wins:0,loss:0,gain:0}),reviews:get('reviews',[]),onlyDiff:false,ri:0,ra:null,
- config:{mode:'east',difficulty:'strong',dealer:0},rival:1}
+ config:{mode:'south',difficulty:'mortal',dealer:0},rival:1}
 let g=null,a=null,busy=false,riichi=false,selected=-1,timer,offline=false,rankIndex=0,scene=0
+let shell=false, model=null, durable=false
+function connection(){
+ offline=shell && model===true && durable
+ header()
+ if(u.dialog==='offline')paintDialog()
+}
+function loading(value=0){
+ if(!g && u.tab==='play'){
+  if(!$('#installbar'))$('#main').innerHTML=`<div class="loading install">
+    ${logo}<h2>正在准备 Mortal</h2>
+    <progress id="installbar" value="0" max="100"></progress>
+    <strong id="installpct"></strong>
+    <p>首次加载约 45 MB，完成后可离线对局。<br>中途关闭，下次会继续加载。</p>
+    ${act('skip','先用规则对手练习','secondary')}</div>`
+  $('#installbar').value=value
+  $('#installpct').textContent=value===100?'正在启动模型…':value+'%'
+ }
+}
 let audio
 function sound(kind){
  if(!prefs.sound)return
@@ -34,7 +52,18 @@ function sound(kind){
 const worker=new Worker('./worker.js')
 let seq=0
 const callbacks=new Map()
-worker.onmessage=({data})=>{const cb=callbacks.get(data.id);callbacks.delete(data.id);cb?.(data)}
+worker.onmessage=({data})=>{
+ if(data.progress!=null){loading(data.progress);return}
+ if(data.model!=null){
+   model=data.model;durable=data.durable
+   if(!model)toast('Mortal 未启动，暂用强档和牌效分析')
+   else if(!durable)toast('Mortal 已启动，缓存空间不足')
+   connection()
+   return
+ }
+ if(data.fallback)toast('本次对手动作改用强档计算')
+ const cb=callbacks.get(data.id);callbacks.delete(data.id);cb?.(data)
+}
 worker.onerror=()=>{busy=false;toast('计算模块加载失败，联网刷新后重试')}
 function ask(type,payload,cb){const id=++seq;callbacks.set(id,cb);worker.postMessage({id,type,payload})}
 function schedule(){
@@ -72,7 +101,7 @@ function move(type,payload){
      u.stats.gain+=g.end.scores[0]-previous.result.scores[0]
      put('stats',u.stats)
    }
-   if(!g.result&&!g.end)ask('analyze',g,d=>{
+   if(!g.result&&!g.end)ask('analyze',null,d=>{
      if(scene!==count)return
      if(d.error){toast(d.error);return}
      a=d.analysis
@@ -91,11 +120,11 @@ function send(action){
    const best=analysis?.rows[0]
    if(!best)return
    u.reviews.unshift({label:title(g)+' · '+g.honba+' 本场',turn:g.players[0].river.length+1,state:g,pick:action,
-    best:{tile:best.tile,riichi:best.riichi},same:best.tile===action.tile&&best.riichi===(action.type==='riichi')})
+    decision:analysis.decision,best:{tile:best.tile,riichi:best.riichi},same:best.tile===action.tile&&best.riichi===(action.type==='riichi')})
    u.reviews.length=Math.min(u.reviews.length,80);put('reviews',u.reviews)
    }
    if(a)record(a)
-   else ask('analyze',g,d=>record(d.analysis))
+   else ask('analyze',null,d=>record(d.analysis))
  }
  move('act',action)
 }
@@ -104,7 +133,7 @@ function header(){
  $('#header').innerHTML=`<div class="top">
  ${act('tab:play',logo+'<span>雀研<small>RIICHI LAB</small></span>','brand','雀研 · 返回牌桌')}
  <nav>${Object.entries(buttons).map(([k,t])=>act('tab:'+k,icon(k,19)+t,k===u.tab?'on':'')).join('')}</nav>
- <div class="tools">${act('offline','<i></i>'+(offline?'离线就绪':'离线安装'),'offline '+(offline?'ready':''))}
+ <div class="tools">${act('offline','<i></i>'+(offline?'离线就绪':model===false?'规则模式':model&&!durable?'缓存不足':'离线安装'),'offline '+(offline?'ready':''))}
  ${act('sound',icon(prefs.sound?'sound':'mute',21),'icon',prefs.sound?'静音':'打开音效')}${act('settings',icon('gear',22),'icon','设置')}
  ${act('new',icon('plus',17)+' 新对局','newgame')}</div></div>`
 }
@@ -113,10 +142,11 @@ function coach(full=false){
  if(!a)return '<div class="emptyState">'+(g?.result||g?.end?'本局已结束':'正在读牌…')+'</div>'
  const row=a.rows[rankIndex]||a.rows[0]
  const top=a.rows[0]||a
- const message=!row||g.actions.some(x=>['tsumo','ron','abort','kan'].includes(x.type))&&rankIndex===0?a.advice:row.reason+'。'
+ const special=a.decision && !['discard','riichi'].includes(a.decision.pick.type)
+ const message=!row || rankIndex===0 && (special || !a.decision && g.actions.some(x=>['tsumo','ron','abort','kan'].includes(x.type))) ? a.advice:row.reason+'。'
  return `<div class="metrics"><div><span>当前牌形</span><b>${progress(a.shanten)}</b></div><div><span>${a.rows.length?'首选进张':'有效进张'}</span><b>${top.total}<small> 枚</small></b></div><div><span>巡目</span><b>${g.players[0].river.length+(g.phase==='discard'?1:0)}<small> 巡</small></b></div></div>
- ${a.rows.length?`<div class="between ranktitle"><h3>推荐打法 <small>TOP ${Math.min(5,a.rows.length)}</small></h3>${act('method',icon('info',17),'icon','分析方法')}</div>${ranking(a,rankIndex,'rank',true)}`:''}
- <div class="reason"><div class="between"><strong>${icon('ai',16)} ${row?(row.riichi?'立直 · ':'')+'切'+tileName(row.tile)+(row.furiten?' · 振听':''):'局面分析'}</strong>${!full?act('coach','查看进张'+icon('right',13),'inlineLink'):''}</div><p>${message}</p></div>
+ ${a.rows.length?`<div class="between ranktitle"><h3>${a.decision?'Mortal':'牌效分析'} <small>TOP ${Math.min(5,a.rows.length)}</small></h3>${act('method',icon('info',17),'icon','分析方法')}</div>${ranking(a,rankIndex,'rank',true)}`:''}
+ <div class="reason"><div class="between"><strong>${icon('ai',16)} ${special && !rankIndex?'Mortal 建议':row?(row.riichi?'立直 · ':'')+'切'+tileName(row.tile)+(row.furiten?' · 振听':''):a.decision?'Mortal 建议':'局面分析'}</strong>${!full?act('coach','查看进张'+icon('right',13),'inlineLink'):''}</div><p>${message}</p></div>
  ${full?waitsBox(row||a):''}
  ${full&&row?act('choose',row.riichi?'选择立直切'+tileName(row.tile):'选中'+tileName(row.tile),'gold wide'):''}
  ${act('live',icon('scan',18)+' 读牌器 <span>余牌与防守</span>'+icon('right',16),'readbtn')}`
@@ -124,9 +154,9 @@ function coach(full=false){
 function paintCoach(){
  if(!g||!$('#coach'))return
  const t=a?.rows[0]
- const outcomeHint=g.actions.some(x=>x.type==='tsumo'||x.type==='ron')?'可以和牌':a?.advice?.startsWith('可考虑')?'查看杠牌建议':''
- $('#coach').innerHTML=`<div class="between coachheading"><h2>${icon('ai',23)} AI 教练</h2>${act('toggle',icon(prefs.show?'eye':'eyeoff',20),'icon',prefs.show?'隐藏推荐':'展开推荐')}</div>${coach()}`
- $('#quick').innerHTML=act('coach',icon('ai',19)+'<strong>AI 教练</strong>'+(prefs.show&&a?(outcomeHint?'<b>'+outcomeHint+'</b>':t?tile(t.tile)+'<b>'+(t.riichi?'立直':'切')+tileName(t.tile)+'</b><span>'+progress(t.shanten)+' · '+t.total+' 枚</span>':'<span>'+a.advice+'</span>'):'<span>查看推荐</span>')+icon('up',16),'quickbar')+act('live',icon('scan',19),'icon','实时读牌器')
+ const outcomeHint=a?.decision ? (['discard','riichi'].includes(a.decision.pick.type)?'':a.advice) : g.actions.some(x=>x.type==='tsumo'||x.type==='ron')?'可以和牌':a?.advice?.startsWith('可考虑')?'查看杠牌建议':''
+ $('#coach').innerHTML=`<div class="between coachheading"><h2>${icon('ai',23)} ${a?.decision?'Mortal 教练':'AI 教练'}</h2>${act('toggle',icon(prefs.show?'eye':'eyeoff',20),'icon',prefs.show?'隐藏推荐':'展开推荐')}</div>${coach()}`
+ $('#quick').innerHTML=act('coach',icon('ai',19)+'<strong>'+(prefs.show&&a?.decision?'Mortal':'AI 教练')+'</strong>'+(prefs.show&&a?(outcomeHint?'<b>'+outcomeHint+'</b>':t?tile(t.tile)+'<b>'+(t.riichi?'立直':'切')+tileName(t.tile)+'</b><span>'+progress(t.shanten)+' · '+t.total+' 枚</span>':'<span>'+a.advice+'</span>'):'<span>查看推荐</span>')+icon('up',16),'quickbar')+act('live',icon('scan',19),'icon','实时读牌器')
 }
 function paint(){
  document.body.dataset.tab=u.tab
@@ -141,24 +171,25 @@ function paint(){
 function dialogContent(){
  switch(u.dialog){
  case 'new':return ['新对局',`<h3>对局长度</h3>${choices('mode',modes,u.config.mode)}<p class="sub">一局战打完一手结算。东风战打东场，半庄战打东、南两场。连庄或延长会增加局数。</p>
- <h3>对手强度</h3>${choices('difficulty',{normal:'标准',strong:'强档'},u.config.difficulty)}
- <p class="sub">${u.config.difficulty==='strong'?'三家 AI 会向后搜索牌形变化，考虑和牌价值与防守。':'按一巡牌效和役种路线出牌，适合熟悉规则。'}</p>
+ <h3>对手强度</h3>${choices('difficulty',{normal:'标准',strong:'强档',mortal:'Mortal'},u.config.difficulty)}
+ <p class="sub">${u.config.difficulty==='mortal'?(model===false?'Mortal 未启动。联网后在设置中重试，目前使用强档。':'三家使用 Mortal v4 · S42，本机运行。推荐半庄战，东风战与一局战不具备同等的终局判断。'):u.config.difficulty==='strong'?'三家 AI 会向后搜索牌形变化，考虑和牌价值与防守。':'按一巡牌效和役种路线出牌，适合熟悉规则。'}</p>
  <h3>开局庄家</h3>${choices('dealer',{0:'自己',random:'随机'},u.config.dealer)}
  <p class="sub">开始后会替换当前牌局，保留已记录的复盘与进度。</p>${act('start','开始对局','gold wide')}`]
- case 'settings':return ['设置',`<h3>对手出牌速度</h3>${choices('speed',{slow:'慢速',standard:'标准',fast:'快速'},prefs.speed)}
+ case 'settings':return ['设置',`<p class="sub">${model?'Mortal v4 · S42 已启动':model===false?'Mortal 未启动，当前为规则模式':'正在启动 Mortal'} · ${offline?'离线就绪':'请检查离线安装'}</p><h3>对手出牌速度</h3>${choices('speed',{slow:'慢速',standard:'标准',fast:'快速'},prefs.speed)}
  ${[['sound','牌桌音效'],['toggle','实时 AI 推荐'],['doraSwitch','高亮手中宝牌']].map(([k,t],i)=>act(k,t+'<i class="switch '+([prefs.sound,prefs.show,prefs.dora][i]?'on':'')+'"></i>','setting')).join('')}
  ${act('help','打法与规则'+icon('right',17),'setting')}${act('method','AI 如何判断'+icon('right',17),'setting')}${act('offline','安装与离线使用'+icon('right',17),'setting')}
- <p class="sub">雀研 1.0 · 本机存档<br>规则与对手基于 Satoshi Kobayashi 的 majiang-core 和 majiang-ai。<a href="./LICENSE-majiang.txt" target="_blank" rel="noopener">MIT 许可</a></p>`]
- case 'offline':return ['安装到 iPhone',`<h3>${offline?'已缓存，可离线使用':'正在检查离线缓存'}</h3>
+ <p class="sub">雀研 2.0 · 本机存档<br>Mortal © Equim · S42 权重由 haor 训练，使用 xzhe121 转换版。<a href="https://github.com/ttt2718/mjgame" target="_blank" rel="noopener">完整源代码</a> · <a href="./LICENSE.AGPL.txt" target="_blank" rel="noopener">AGPLv3+</a> · <a href="./NOTICE.txt" target="_blank" rel="noopener">模型与依赖许可</a><br>牌桌规则和标准、强档基于 Satoshi Kobayashi 的 majiang-core 和 majiang-ai。<a href="./LICENSE-majiang.txt" target="_blank" rel="noopener">MIT 许可</a></p>`]
+ case 'offline':return ['安装到 iPhone',`<h3>${offline?'Mortal 已缓存，可离线使用':model===false?'Mortal 尚未加载':model&&!durable?'模型运行中，缓存不完整':'正在检查离线缓存'}</h3>
+ ${model===false || model&&!durable?'<p>请确保有足够的可用空间，联网重试。存档会自动恢复，已校验的分块会保留。</p>'+act('retry','重新加载模型','gold wide'):''}
  <p>在 Safari 中打开当前页面，点分享菜单，选择「添加到主屏幕」，如有「作为网页 App 打开」请开启。</p><p>从主屏幕打开一次，保持联网直到右上角显示「离线就绪」。起飞前可以开飞行模式，关闭再打开确认。</p>
- <p class="sub">对局、课程和读牌器都在本机运行。浏览器与主屏幕应用的进度可能分开保存。清除网站数据或系统回收空间会影响缓存和存档。</p>`]
+ <p class="sub">首次联网约需 45 MB。对局、Mortal、课程和读牌器都在本机运行。浏览器与主屏幕应用的进度可能分开保存。清除网站数据或系统回收空间会影响缓存和存档。</p>`]
  case 'help':return ['打法与规则',`<p>点牌选中，再点一次或按「打出」确认。手机上可以长按手牌放大，左右滑动挑牌，松手只选中。摸到的牌单独放在最右侧。点击对手可查看牌河和副露。鸣牌时选择组合，点「过」放弃。</p>
  <p>集齐四组面子和一对雀头，或完成七对子、国士无双。和牌必须有役。门清听牌可先点「立直」，再选择亮起的宣言牌。立直后自动摸切，能自摸、荣和或合法暗杠时停下。</p>
  <p>每家 25,000 点，有赤五、食断、里宝牌和一发。禁止食替，可双响，三家和流局。流局听牌连庄，有击飞与延长。</p>${act('tab:lessons','开始学习','gold wide')}`]
- case 'method':return ['如何读懂推荐',`<p>按打出不同牌种后的向听、未见进张、听牌质量、役种、宝牌与防守风险排序。相同牌种合并，最多列出五种合法切牌。点击一行可以对照手牌。</p>
+ case 'method':return ['如何读懂推荐',`<p>实战中，Mortal S42 按当前座位的手牌和公开信息给动作评分。每种切牌只列一次，最多显示五种。若首选立直，会再计算宣言牌，其余按不立直时的切牌顺序列出。和牌、杠牌与鸣牌另给建议。半庄终局还会检查能否摆脱第四。</p>
  <p>向听越小，离听牌越近。进张是能使向听下降的未见牌，还可能在对手手里或王牌中。听牌后列出的是形状上的待牌，需另看是否有役和振听。</p>
- <p>推荐栏风险综合三家的实际威胁。读牌器中每家的风险按假设对方听牌时评估。AI 只用当前视角可见的信息，按规则和启发式估计，不代表实测胜率。</p>`]
- case 'coach':return ['AI 教练',coach(true)]
+ <p>推荐栏风险综合三家的实际威胁。读牌器中每家的风险按假设对方听牌时评估。进张、牌形点评与风险由读牌器独立计算，无法还原神经网络的思考过程。模型分数不代表胜率。未加载模型时会标为「牌效分析」。</p>`]
+ case 'coach':return [a?.decision?'Mortal 教练':'AI 教练',coach(true)]
  case 'live':return ['实时读牌器',readBoard(g,a,u.rival)]
  case 'dora':return ['宝牌指示',`<p>每枚指示牌的下一张是宝牌。数牌 9 接 1，风牌东南西北循环，三元牌白发中循环。</p><h3>指示牌</h3>${strip(g.dora)}<h3>本局宝牌</h3>${strip(g.dora.map(taketile))}<p class="sub">手中的金色标记表示宝牌或赤五。宝牌加番，单独不能构成役。</p>`]
  case 'log':return ['本局记录',rivers(g)]
@@ -219,7 +250,9 @@ function handle(k,v){
  switch(k) {
  case 'tab':if(g)setTab(v);return
  case 'close':return open('')
- case 'new':u.config={mode:g?.mode||'east',difficulty:g?.difficulty||'strong',dealer:'0'};return open('new')
+ case 'retry':if(!busy)location.reload();return
+ case 'skip':worker.postMessage({type:'skip'});return
+ case 'new':if(busy||!g)return;u.config={mode:g.mode,difficulty:g.difficulty,dealer:'0'};return open('new')
  case 'start':if(busy)return;u.dialog='';u.tab='play';paintDialog();return move('new',{...u.config,dealer:u.config.dealer==='random'?Math.floor(Math.random()*4):0})
  case 'mode':case 'dealer':case 'difficulty':u.config[k]=v;return paintDialog(true)
  case 'sound':prefs.sound=!prefs.sound;sound('tap');return prefsChange()
@@ -260,7 +293,7 @@ function handle(k,v){
  }
  case 'togglemiss':u.onlyDiff=!u.onlyDiff;return paint()
  case 'review':u.review=n;u.ri=0;u.ra=null;open('review')
-   return ask('analyze',u.reviews[n].state,d=>{if(u.review===n){u.ra=d.analysis;paintDialog(true)}})
+   return ask('review',{state:u.reviews[n].state,decision:u.reviews[n].decision},d=>{if(u.review===n){u.ra=d.analysis;paintDialog(true)}})
  case 'reviewrank':u.ri=n;return paintDialog(true)
  default:return
  }
@@ -323,9 +356,9 @@ document.addEventListener('keydown',e=>{
 document.addEventListener('visibilitychange',schedule)
 if('serviceWorker'in navigator){
  navigator.serviceWorker.register('./sw.js',{scope:'./',updateViaCache:'none'}).then(()=>navigator.serviceWorker.ready).then(()=>{
-  offline=true;header();if(u.dialog==='offline')paintDialog()
+  shell=true;connection()
  }).catch(()=>toast('未能缓存离线资源，联网后请刷新'))
 }
-header()
+header();loading()
 const save=get('table',null)
 move(save?'restore':'new',save||u.config)

@@ -29,7 +29,7 @@ export function manual(u) {
  <div class="between"><h1>读牌器</h1>${act('live',icon('play',17)+' 读取当前对局','secondary')}</div>
  <div class="cols"><div class="sheet entry">
  <div class="between"><h3>手动录牌</h3>${act('sample','载入示例','inlineLink')}</div>
- <p class="sub">录入 13 张看进张，14 张比较切牌。手动录入按门清分析，点已录入的牌可移除。</p>
+ <p class="sub">录入 13 张看进张，14 张比较切牌。手动按门清分析。东、南场录满 14 张，填一张宝牌指示且不填其他已见牌，可用 Mortal 模拟首巡。</p>
  ${choices('field',Object.fromEntries(Object.keys(fields).map(k=>[k,fields[k]+' '+m[k].length])),which)}
  <div class="inputbox">${m[which].map((t,i)=>({t,i})).sort((a,b)=>order(a.t)-order(b.t)).map(({t,i})=>act('remove:'+i,tile(t),'','移除'+tileName(t))).join('')||'<span>点下方牌面添加'+fields[which]+'</span>'}</div>
  <div class="between edit">${act('undo',icon('left',15)+'撤回','plain')}${a?act('analysisjump','查看分析'+icon('down',14),'inlineLink jump'):''}${act('clear','清空当前栏','plain')}</div>
@@ -41,7 +41,7 @@ export function manual(u) {
  <div class="sheet manualAnalysis"><h3>${icon('ai')} 牌形分析</h3>
  ${which!=='hand'&&m.hand.length?strip(m.hand):''}
  ${m.dora.length?'<h4>宝牌</h4>'+strip(m.dora.map(taketile)):''}
- ${a?`<p>${a.advice}</p>${ranking(a,u.mi,'manualrank')}${analysisDetail(a,u.mi)}`:`<div class="emptyState">${icon('scan',46)}<h3>${m.hand.length} / 14 张</h3><p>${u.maError||(m.hand.length<13?'再录入 '+(13-m.hand.length)+' 张，开始计算进张。':'正在分析…')}</p></div>`}
+ ${a?`<p class="sub">${a.decision?'Mortal · 首巡模拟，四家均为 25,000 点，无牌河。':'牌效分析 · 仅依据录入牌面。'}</p><p>${a.advice}</p>${ranking(a,u.mi,'manualrank')}${analysisDetail(a,u.mi)}`:`<div class="emptyState">${icon('scan',46)}<h3>${m.hand.length} / 14 张</h3><p>${u.maError||(m.hand.length<13?'再录入 '+(13-m.hand.length)+' 张，开始计算进张。':'正在分析…')}</p></div>`}
  </div></div></section>`
 }
 export function historyPage(u) {
@@ -62,7 +62,7 @@ export function review(u){
  const picked=a?.rows.find(row=>row.tile===r.pick.tile)
  return `<h3>${r.label} · 第 ${r.turn} 巡</h3>${strip(r.state.hand)}
  ${r.state.players[0].melds.map(meld).join('')}
- <p>你选择了${r.pick.type==='riichi'?'立直':''}切${tileName(r.pick.tile)}。AI 建议${r.best.riichi?'立直':''}切${tileName(r.best.tile)}。</p>
+ <p>你选择了${r.pick.type==='riichi'?'立直':''}切${tileName(r.pick.tile)}。${r.decision?'Mortal':'牌效分析'} 首选切牌为${r.best.riichi?'立直切':''}${tileName(r.best.tile)}。</p>
  ${a?`${picked?`<div class="reason"><strong>你的切牌 · ${progress(picked.shanten)} · ${picked.total} 枚</strong><p>${picked.reason}。</p></div>`:''}
  ${ranking(a,u.ri,'reviewrank')}${analysisDetail(a,u.ri)}`:'<p>正在复算…</p>'}
  <h3>当时的牌河</h3>${rivers(r.state)}`

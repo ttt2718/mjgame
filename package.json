@@ -1,12 +1,12 @@
 {
   "name": "riichi",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "description": "雀研 · 四人日麻训练室",
   "directories": {
     "test": "tests"
   },
   "scripts": {
-    "test": "node --test tests/*.test.js",
+    "test": "node --test tests/*.test.js encoder/encoder.test.mjs",
     "build": "node build.mjs",
     "serve": "python3 -m http.server 5173 -d dist"
   },

@@ -1,6 +1,6 @@
 // All inputs come from the local seat's view. Numbers of tiles left mean "unseen",
-// including tiles held by rivals and in the dead wall. The order is a strategy
-// heuristic. It does not represent a measured win rate or a calibrated EV.
+// including tiles held by rivals and in the dead wall. Shape and risk remain descriptive, even when
+// the ordering and declaration decisions come from the Mortal policy.
 import M from '@kobalab/majiang-core'
 
 const kinds = [...'mpsz'].flatMap(s => Array.from({length: s === 'z' ? 7 : 9}, (_, i) => s + (i + 1)))
@@ -242,7 +242,7 @@ function structure(sp,ctx,extra=[]) {
 // Compute score separately for every wait and red/ordinary variation. No
 // speculative ura, ippatsu or last-tile yaku. A structurally valid wait can have
 // zero legal ron value, e.g. after calling without a yaku.
-function readyValue(sp, info, ctx, canRiichi) {
+function readyValue(sp, info, ctx, canRiichi, declare) {
     let dama=0, declared=0, legal=0, tsumo=0, tsumoDeclared=0
     const plainScores=[], declaredScores=[], misses=[]
     for (const {tile,count} of info.waits) {
@@ -269,7 +269,7 @@ function readyValue(sp, info, ctx, canRiichi) {
     const highEnough = dama/total >= (ctx.hero.wind===0 ? 11600 : 7700)
     const lead = ctx.final && ctx.gap>0
     const weak = total<=3 && (late || ctx.pressure>.7)
-    const riichi = !!(canRiichi && info.total && !info.furiten &&
+    const riichi = declare ?? !!(canRiichi && info.total && !info.furiten &&
         !(allYaku && (highEnough || lead || weak || late)) &&
         !(weak && late && total<3 && !lead))
     const value = ((riichi ? tsumoDeclared : tsumo)*.36 +
@@ -358,7 +358,7 @@ function potential(sp,ctx) {
     return {bonus,dora,plausible,flush,fixedHonor,livePair,trips,outside}
 }
 
-function plan(sp,ctx) {
+function plan(sp,ctx,decision) {
     const {state,hero,pressure} = ctx
     const actions = new Map()
     const declarations = new Map()
@@ -374,9 +374,12 @@ function plan(sp,ctx) {
         const info = structure(kept,ctx,[key(tile)])
         const value = potential(kept,ctx)
         const risk = dangerFor(ctx,tile)
-        const ready = !info.shanten ? readyValue(kept,info,ctx,declarations.has(tile)) : null
+        const suggestion=decision?.discards.find(d=>d.action.tile===tile)
+        if (decision && !suggestion) continue
+        const ready = !info.shanten ? readyValue(kept,info,ctx,declarations.has(tile),
+            suggestion && suggestion.action.type==='riichi') : null
         const riichi = !!ready?.riichi
-        rows.push({tile,action:riichi ? declarations.get(tile) : action,...info,...risk,riichi,kept,value,ready})
+        rows.push({tile,action:suggestion?.action || (riichi ? declarations.get(tile) : action),...info,...risk,riichi,kept,value,ready})
     }
     if (!rows.length) return []
     const min = Math.min(...rows.map(r=>r.shanten))
@@ -443,7 +446,11 @@ function plan(sp,ctx) {
         row.reason = signals.slice(0,3).join('，')
         row.score = points
     }
-    rows.sort((a,b)=>b.score-a.score || b.total-a.total || Number(b.action.draw)-Number(a.action.draw))
+    if (decision) {
+        const order=decision.discards.map(c=>c.action.tile)
+        rows.sort((a,b)=>order.indexOf(a.tile)-order.indexOf(b.tile))
+    }
+    else rows.sort((a,b)=>b.score-a.score || b.total-a.total || Number(b.action.draw)-Number(a.action.draw))
     return rows.map(({kept,value,ready,risk,score,...r})=>r)
 }
 
@@ -513,13 +520,23 @@ function guidance(sp,ctx,rows,current) {
     return '进张按未见牌统计，包括对手手牌和王牌中的牌。'
 }
 
-export function analyze(state) {
+function mortalAdvice(decision,rows) {
+    const {type, tile, meld}=decision.pick
+    if(type==='discard'||type==='riichi')
+        return (type==='riichi'?'立直切':'切')+label(tile)+'，'+rows[0].reason+'。'
+    if(decision.guarded && type==='pass')return '建议过。当前和牌仍会以第四名结束，争取更高打点。'
+    if(type==='chi')return '建议吃 '+digits(meld).map(label).join('、')+'。'
+    if(type==='pon')return '建议碰'+label(key(meld))+'。'
+    if(type==='kan')return '建议杠'+label(key(meld))+'，补牌后重新判断。'
+    return {tsumo:'建议自摸和牌。',ron:'建议荣和。',abort:'建议九种九牌流局。',pass:'建议过，保留当前手牌。'}[type]
+}
+export function analyze(state,decision) {
     const ctx = context(state)
     const sp = M.Shoupai.fromString(state.shoupai)
-    const rows = plan(sp,ctx)
+    const rows = plan(sp,ctx,decision)
     const shanten = xiangting(sp)
     const current = sp._zimo ? rows[0] || {waits:[],total:0,furiten:state.furiten} : structure(sp,ctx)
-    const advice = guidance(sp,ctx,rows,{...current,shanten})
-    return {manual:!!state.manual,shanten,waits:current.waits,total:current.total,furiten:!!current.furiten,rows,
+    const advice = decision ? mortalAdvice(decision,rows) : guidance(sp,ctx,rows,{...current,shanten})
+    return {decision,manual:!!state.manual,shanten,waits:current.waits,total:current.total,furiten:!!current.furiten,rows,
         remaining:ctx.remaining,rivals:ctx.rivals.map(({weight,risk,...r})=>r),advice}
 }

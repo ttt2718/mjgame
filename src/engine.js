@@ -2,6 +2,7 @@
 // furiten, simultaneous claims, dealer repeats, and match termination.
 import M from '@kobalab/majiang-core';
 import AI from '@kobalab/majiang-ai';
+import {mjaiEvents} from './mjai.js';
 
 const IDS = [0, 1, 2, 3];
 const MODES = {single: 0, east: 1, south: 2};
@@ -73,13 +74,31 @@ class NormalBot extends StrongBot {
 // redacted per-seat messages emitted by M.Game. During restore, the same
 // messages rebuild each bot's board and visible counts without rerunning search.
 class Table extends M.Game {
-  constructor({difficulty, mode}, restore) {
+  constructor({difficulty, mode}, restore, decide) {
     const Bot = difficulty === 'normal' ? NormalBot : StrongBot;
     const players = IDS.map(id => {
       const bot = id ? new Bot() : null;
       return {action: (msg, reply) => {
         if (!bot) return reply?.();
-        if (this.replaying) {
+        if (!this.replaying && difficulty==='mortal' && decide && reply &&
+            (msg.zimo || msg.gangzimo || msg.fulou || msg.dapai || msg.gang)) {
+          const legal=options(this,this.model.player_id.indexOf(id));
+          let answer={};
+          if (legal.length) {
+            try {
+              const a=legal.length===1 ? legal[0] : decide(mjaiEvents(this,id),legal,mode).pick;
+              if (!legal.includes(a)) throw Error('Mortal 未返回合法动作');
+              answer=toReply(a,msg.dapai || msg.gang ? 'call' : 'discard');
+            } catch (error) {
+              this.fallbacks++;
+              console.warn('Mortal 暂用规则对手', error);
+              return botAction(bot,msg,reply);
+            }
+          }
+          // Keep the fallback player's redacted history warm without search.
+          bot.action(msg);
+          reply(answer);
+        } else if (this.replaying) {
           bot.action(msg);
           reply?.();
         } else botAction(bot, msg, reply);
@@ -87,6 +106,7 @@ class Table extends M.Game {
     });
     super(players, null, M.rule({'場数': MODES[mode]}), 'Riichi');
     this._sync = true;
+    this.fallbacks = 0;
     this.replaying = !!restore;
     this.resume = restore;
   }
@@ -128,7 +148,7 @@ class Table extends M.Game {
   }
 }
 
-function options(g, wind) {
+export function options(g, wind) {
   const st = g._status, mine = g.model.lunban === wind;
   const a = [];
   if (mine && (st === 'zimo' || st === 'gangzimo' || (st === 'fulou' && !g._gang))) {
@@ -216,11 +236,11 @@ function outcome(g) {
 }
 
 export class Engine {
-  constructor({mode = 'east', dealer = 0, difficulty = 'strong'} = {}, resume = null) {
-    if (!Object.hasOwn(MODES, mode) || !IDS.includes(dealer) || !['normal','strong'].includes(difficulty))
+  constructor({mode = 'east', dealer = 0, difficulty = 'strong'} = {}, resume = null, decide = null) {
+    if (!Object.hasOwn(MODES, mode) || !IDS.includes(dealer) || !['normal','strong','mortal'].includes(difficulty))
       throw new Error('对局设置无效');
     this.config = {mode, dealer, difficulty};
-    const g = this.game = new Table(this.config, resume?.start);
+    const g = this.game = new Table(this.config, resume?.start, decide);
     g.kaiju(dealer);
     g.next(); // Deal
     g.next(); // Initial draw
@@ -241,9 +261,9 @@ export class Engine {
     return copy({version:1, config:this.config, start:g.startHand, trail:g.trail, pending:g._reply});
   }
 
-  static restore(snapshot) {
+  static restore(snapshot, decide = null) {
     if (snapshot?.version !== 1 || !snapshot.start || !snapshot.pending) throw new Error('对局存档无效');
-    return new Engine(snapshot.config, copy(snapshot));
+    return new Engine(snapshot.config, copy(snapshot), decide);
   }
 
   update() {

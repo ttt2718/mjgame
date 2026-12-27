@@ -1,0 +1,212 @@
+[
+  {
+    "name": "s42-00-02574ffd91.bin",
+    "size": 1048576,
+    "hash": "02574ffd91d68a8892fc0d708177fd53da307a7538ffafd17007b9830879dc35"
+  },
+  {
+    "name": "s42-01-81dd3208de.bin",
+    "size": 1048576,
+    "hash": "81dd3208deeb1c33c93feb5598844805097119041986d248645f455b2718b9b8"
+  },
+  {
+    "name": "s42-02-34823d8829.bin",
+    "size": 1048576,
+    "hash": "34823d8829af23a2b1b5c6699607b435e73ac8e0665969251b05682b5994f9c2"
+  },
+  {
+    "name": "s42-03-52c17a1d8e.bin",
+    "size": 1048576,
+    "hash": "52c17a1d8ec31061860dbee68cec80423e05b44290a3c705104f2638dadc91cb"
+  },
+  {
+    "name": "s42-04-4bd77b217a.bin",
+    "size": 1048576,
+    "hash": "4bd77b217a9ec9530694b03016b790eeb3f5fbe7a8e5f7c334f06d2e865c0260"
+  },
+  {
+    "name": "s42-05-a6a544cfdb.bin",
+    "size": 1048576,
+    "hash": "a6a544cfdb064fc23fe004387cc3f3dd31771c4125147eeb57bf7d176af6b329"
+  },
+  {
+    "name": "s42-06-f53d867221.bin",
+    "size": 1048576,
+    "hash": "f53d86722110d9a4fb7fb644d2730750b5ffeb036fda7715e60239db01682750"
+  },
+  {
+    "name": "s42-07-c40a23bc36.bin",
+    "size": 1048576,
+    "hash": "c40a23bc367a20750af9a1dd83b27829a29e296f33719451d07ffd4a944325b1"
+  },
+  {
+    "name": "s42-08-616c8733a2.bin",
+    "size": 1048576,
+    "hash": "616c8733a2133a7eb89e1fbafb789dc68bddb04493d880c629a5ad7d6e9693e6"
+  },
+  {
+    "name": "s42-09-250a76cfbd.bin",
+    "size": 1048576,
+    "hash": "250a76cfbd13c039a8bfafee1194c71297377a22fab828d15a4bddb64f20c304"
+  },
+  {
+    "name": "s42-10-807e98fca9.bin",
+    "size": 1048576,
+    "hash": "807e98fca969c701ca2c140c0eccc5ef3ae4fdc4df1db75dbefc1c4e69f3db3e"
+  },
+  {
+    "name": "s42-11-86b47c2b3c.bin",
+    "size": 1048576,
+    "hash": "86b47c2b3c24086ed0081f58886ea6c2acfabb8366216763a851ce120cde174b"
+  },
+  {
+    "name": "s42-12-a9abfcd78c.bin",
+    "size": 1048576,
+    "hash": "a9abfcd78c61d994a26da4421207a7c19a4d5108273d9c7ac830b8c812bddab8"
+  },
+  {
+    "name": "s42-13-6c1857b56e.bin",
+    "size": 1048576,
+    "hash": "6c1857b56ed82add732396305ff331319fe47da4e3d448b5df38ef120b16ba96"
+  },
+  {
+    "name": "s42-14-2cc4e822ab.bin",
+    "size": 1048576,
+    "hash": "2cc4e822abd222d2ab612c14a998de3c5b50dad8d4ad8ba4df8652f2fac9f122"
+  },
+  {
+    "name": "s42-15-9bbcc3bbce.bin",
+    "size": 1048576,
+    "hash": "9bbcc3bbceeef537ebb7c770fc1cb038c90d2505c7bf00b483109aa9b272d67d"
+  },
+  {
+    "name": "s42-16-a355589097.bin",
+    "size": 1048576,
+    "hash": "a355589097443286fc43b9323597a81a2ae400a57847f5e228d908216eb5fd8e"
+  },
+  {
+    "name": "s42-17-84573e44fd.bin",
+    "size": 1048576,
+    "hash": "84573e44fdd10f7123ac8c29a084f9d1dad075d638a946ac51373c0a42e99f66"
+  },
+  {
+    "name": "s42-18-e04adee6f8.bin",
+    "size": 1048576,
+    "hash": "e04adee6f8f93149d1de58d7ad19922c38f4d9e9d75e54159e15523d1a4dfb63"
+  },
+  {
+    "name": "s42-19-594dff583b.bin",
+    "size": 1048576,
+    "hash": "594dff583b1f0f361f95659cd44fde235645991af0113a09e3dbd2631c4f07f1"
+  },
+  {
+    "name": "s42-20-218e1d06d3.bin",
+    "size": 1048576,
+    "hash": "218e1d06d393ad75a39071fcf697a1c11ae0560e3d89435232fd23f9a1603ad6"
+  },
+  {
+    "name": "s42-21-78d5858cc6.bin",
+    "size": 1048576,
+    "hash": "78d5858cc6cef0451424eb5a52782686f1a145606d1414eee8eab5401da5e461"
+  },
+  {
+    "name": "s42-22-7d664023db.bin",
+    "size": 1048576,
+    "hash": "7d664023db8aa27a42545995686205499a1a28a4af1e8050df18e498f368a612"
+  },
+  {
+    "name": "s42-23-04e3afaf92.bin",
+    "size": 1048576,
+    "hash": "04e3afaf9270de09edbf4872c0a3eb4dc899f3df05f204564fe9a7fbbfc9dfb2"
+  },
+  {
+    "name": "s42-24-3d54ff4ee1.bin",
+    "size": 1048576,
+    "hash": "3d54ff4ee1eebefb14b306dc2e9fd3be23e378462585b74b5b410cc774845b55"
+  },
+  {
+    "name": "s42-25-e05929cbe8.bin",
+    "size": 1048576,
+    "hash": "e05929cbe8d28c087d5b913926b4f822975541c583878e951cad2b0e65123f21"
+  },
+  {
+    "name": "s42-26-50694308a0.bin",
+    "size": 1048576,
+    "hash": "50694308a078031b3475ada52c767dd04fe72711e9325bfb569e908396e24391"
+  },
+  {
+    "name": "s42-27-141ecbccdf.bin",
+    "size": 1048576,
+    "hash": "141ecbccdf28f6c55648530351631308dff22926210394836497896eaafb6397"
+  },
+  {
+    "name": "s42-28-e98f285e5b.bin",
+    "size": 1048576,
+    "hash": "e98f285e5bb3bd953b23aa53459d35eef23ed8fecf9ba13140247d9c970316ab"
+  },
+  {
+    "name": "s42-29-26a3dadfe3.bin",
+    "size": 1048576,
+    "hash": "26a3dadfe3e1f0fed839bd39c4d242efd135b744a3d1712fd2f5c34064184ba8"
+  },
+  {
+    "name": "s42-30-6c49c40970.bin",
+    "size": 1048576,
+    "hash": "6c49c409708398ef58045f7b5f03cc15c88c1abf0d7278b5f88cfe812693399f"
+  },
+  {
+    "name": "s42-31-640295d92d.bin",
+    "size": 1048576,
+    "hash": "640295d92d809948575f7135cb796a58a6bcf8536647bf3220868704a0bed8b9"
+  },
+  {
+    "name": "s42-32-d8da4d2fa0.bin",
+    "size": 1048576,
+    "hash": "d8da4d2fa03f033e529e873039a73b1571ca5005fc6b965951ff73206b6129c5"
+  },
+  {
+    "name": "s42-33-fe28050feb.bin",
+    "size": 1048576,
+    "hash": "fe28050febe9c9bc4275718436c797f7b421106b332b05c4378a8b03cd2803c9"
+  },
+  {
+    "name": "s42-34-6d877c72e9.bin",
+    "size": 1048576,
+    "hash": "6d877c72e9f331f04cddc1a98cd32460c30fa69661c382675c4a53bd4a88bb11"
+  },
+  {
+    "name": "s42-35-2513f60484.bin",
+    "size": 1048576,
+    "hash": "2513f604842b64cd04ccdcb1480bab97679ea27f277900f972a30e7a49227529"
+  },
+  {
+    "name": "s42-36-f0cb13d9a1.bin",
+    "size": 1048576,
+    "hash": "f0cb13d9a155334ef13330b23761249a0e53e04b315df33069a3abe2ed168a8b"
+  },
+  {
+    "name": "s42-37-19efcb5378.bin",
+    "size": 1048576,
+    "hash": "19efcb5378965c91650708fe9a3c90cd8521bc077b29f7a1920be700f17dbf7a"
+  },
+  {
+    "name": "s42-38-781799f733.bin",
+    "size": 1048576,
+    "hash": "781799f733c86cb73d3d74be029ef16be06027c5cdbcbb33d4f69931a695aa6d"
+  },
+  {
+    "name": "s42-39-403a42f042.bin",
+    "size": 1048576,
+    "hash": "403a42f04279c3bb99f922eb08daec868e1864d5d6daca151b4cbc4d8d26555b"
+  },
+  {
+    "name": "s42-40-be7d04ccb7.bin",
+    "size": 1048576,
+    "hash": "be7d04ccb7f08fbdde4e2024c053c105c88c3689e6d4b324bff70d61a3bbcb2d"
+  },
+  {
+    "name": "s42-41-50506b7c92.bin",
+    "size": 383164,
+    "hash": "50506b7c9275578468e820e87e770073016ab98aba94ab96330b9a102eb617ed"
+  }
+]

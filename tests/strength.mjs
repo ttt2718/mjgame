@@ -7,6 +7,7 @@ import M from '@kobalab/majiang-core';
 
 // Expose module-private policies in memory only. Shipped code stays untouched.
 const source = (await readFile(new URL('../src/engine.js',import.meta.url),'utf8'))
+  .replace("'./mjai.js'", JSON.stringify(new URL('../src/mjai.js',import.meta.url).href))
   .replaceAll(/from '(@kobalab\/majiang-(?:core|ai))'/g,(_,p) => 'from '+JSON.stringify(import.meta.resolve(p)))
   + '\nexport { StrongBot, NormalBot, botAction };';
 const {StrongBot,NormalBot,botAction} = await import('data:text/javascript;base64,' + Buffer.from(source).toString('base64'));

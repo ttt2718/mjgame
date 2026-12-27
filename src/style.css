@@ -261,3 +261,10 @@ progress{display:block;accent-color:var(--gold);width:140px;height:7px;margin-to
 @media(max-width:740px) and (min-height:501px) and (max-height:670px){.side1,.side3{--tile:3.05cqh}.seat1,.seat3{top:23%}.side2{--tile:3.25cqh}}
 @media(max-width:480px){.deftiles{--tile:calc((100cqw - 32px)/8)}}
 @media(max-width:600px) and (max-height:500px){nav button{font-size:11px}nav button svg,.brand svg,.tools .newgame{display:none}.top{gap:4vw}.tools{margin-left:auto}}
+.install{min-height:75dvh;padding:28px;gap:12px}
+.install>svg{width:65px;height:65px}
+.install h2{font-size:21px;color:#f9f5e8;margin:12px 0}
+.install progress{width:min(240px,75vw);height:7px;accent-color:var(--gold)}
+.install strong{color:var(--gold);font-size:14px;font-variant-numeric:tabular-nums}
+.install p{font-size:13px;line-height:1.8;margin:0 0 10px}
+.quickbar>b{overflow:hidden;text-overflow:ellipsis}
