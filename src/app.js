@@ -9,7 +9,7 @@ const put=(k,v)=>{try{localStorage.setItem('queyan.'+k,JSON.stringify(v))}catch{
 let toastTimer
 function toast(t){clearTimeout(toastTimer);$('#toast').textContent=t;$('#toast').classList.add('visible');toastTimer=setTimeout(()=>$('#toast').classList.remove('visible'),2600)}
 $('#symbols').innerHTML=tileDefs
-const prefs={sound:true,show:true,speed:'standard',dora:true,...get('prefs',{})}
+const prefs={sound:true,liveHints:false,speed:'standard',dora:true,...get('prefs',{})}
 const u={tab:'play',dialog:'',lesson:-1,answer:-1,done:get('done',{}),fromLesson:false,
  manual:get('manual',{hand:[],dora:[],visible:[],which:'hand',wind:1,round:0}),mi:0,ma:null,
  stats:get('stats',{rounds:0,wins:0,loss:0,gain:0}),reviews:get('reviews',[]),onlyDiff:false,ri:0,ra:null,
@@ -141,8 +141,11 @@ function header(){
  ${act('sound',icon(prefs.sound?'sound':'mute',21),'icon',prefs.sound?'静音':'打开音效')}${act('settings',icon('gear',22),'icon','设置')}
  ${act('new',icon('plus',17)+' 新对局','newgame')}</div></div>`
 }
+function hintSwitch(){
+ return `<button type="button" class="hintSwitch" role="switch" aria-checked="${!!prefs.liveHints}" aria-label="实时推荐" data-do="toggle">推荐<i class="switch ${prefs.liveHints?'on':''}"></i></button>`
+}
 function coach(full=false){
- if(!prefs.show&&!full)return `<div class="emptyState">${icon('eyeoff',38)}<h3>自主练习中</h3><p>推荐已隐藏，每次选择仍会记入复盘。</p>${act('toggle','显示 AI 建议','secondary')}</div>`
+ if(!prefs.liveHints)return `<div class="emptyState">${icon('eyeoff',38)}<h3>自主练习中</h3><p>推荐已隐藏，每次选择仍会记入复盘。</p>${act('live',icon('scan',18)+' 实时读牌器','secondary')}</div>`
  if(!a)return '<div class="emptyState">'+(g?.result||g?.end?'本局已结束':'正在读牌…')+'</div>'
  const row=a.rows[rankIndex]||a.rows[0]
  const top=a.rows[0]||a
@@ -159,8 +162,19 @@ function paintCoach(){
  if(!g||!$('#coach'))return
  const t=a?.rows[0]
  const outcomeHint=a?.decision ? (['discard','riichi'].includes(a.decision.pick.type)?'':a.advice) : g.actions.some(x=>x.type==='tsumo'||x.type==='ron')?'可以和牌':a?.advice?.startsWith('可考虑')?'查看杠牌建议':''
- $('#coach').innerHTML=`<div class="between coachheading"><h2>${icon('ai',23)} ${a?.decision?'Mortal 教练':'AI 教练'}</h2>${act('toggle',icon(prefs.show?'eye':'eyeoff',20),'icon',prefs.show?'隐藏推荐':'展开推荐')}</div>${coach()}`
- $('#quick').innerHTML=act('coach',icon('ai',19)+'<strong>'+(prefs.show&&a?.decision?'Mortal':'AI 教练')+'</strong>'+(prefs.show&&a?(outcomeHint?'<b>'+outcomeHint+'</b>':t?tile(t.tile)+'<b>'+(t.riichi?'立直':'切')+tileName(t.tile)+'</b><span>'+progress(t.shanten)+' · '+t.total+' 枚</span>':'<span>'+a.advice+'</span>'):'<span>查看推荐</span>')+icon('up',16),'quickbar')+act('live',icon('scan',19),'icon','实时读牌器')
+ const title=model?'Mortal':'AI 教练'
+ $('#coach').innerHTML=`<div class="between coachheading"><h2>${icon('ai',23)} ${title}</h2>${hintSwitch()}</div>${coach()}`
+ const quick=$('#quick')
+ const reader=act('live',icon('scan',19),'icon','实时读牌器')
+ if(!prefs.liveHints){
+   quick.innerHTML='<span class="solo">'+icon('eyeoff',17)+'自主练习</span>'+hintSwitch()+reader
+   return
+ }
+ const detail=!a?'<span>正在读牌…</span>':outcomeHint?'<b>'+outcomeHint+'</b>':t?
+   tile(t.tile)+'<b>'+(t.riichi?'立直':'切')+tileName(t.tile)+'</b><span>'+progress(t.shanten)+' · '+t.total+' 枚</span>':
+   '<span>'+a.advice+'</span>'
+ const label=a && g.actions.length && !a.decision?'牌效':title
+ quick.innerHTML=act('coach',icon('ai',19)+'<strong>'+label+'</strong>'+detail+icon('up',16),'quickbar','查看实时推荐')+hintSwitch()+reader
 }
 function paint(){
  document.body.dataset.tab=u.tab
@@ -180,7 +194,7 @@ function dialogContent(){
  <h3>开局庄家</h3>${choices('dealer',{0:'自己',random:'随机'},u.config.dealer)}
  <p class="sub">开始后会替换当前牌局，保留已记录的复盘与进度。</p>${act('start','开始对局','gold wide')}`]
  case 'settings':return ['设置',`<p class="sub">${model?'Mortal v4 · S42 已启动':model===false?'Mortal 未启动，当前为规则模式':'正在启动 Mortal'} · ${offline?'离线就绪':'请检查离线安装'}</p><h3>对手出牌速度</h3>${choices('speed',{slow:'慢速',standard:'标准',fast:'快速'},prefs.speed)}
- ${[['sound','牌桌音效'],['toggle','实时 AI 推荐'],['doraSwitch','高亮手中宝牌']].map(([k,t],i)=>act(k,t+'<i class="switch '+([prefs.sound,prefs.show,prefs.dora][i]?'on':'')+'"></i>','setting')).join('')}
+ ${[['sound','牌桌音效'],['toggle','实时 AI 推荐'],['doraSwitch','高亮手中宝牌']].map(([k,t],i)=>act(k,t+'<i class="switch '+([prefs.sound,prefs.liveHints,prefs.dora][i]?'on':'')+'"></i>','setting')).join('')}
  ${act('help','打法与规则'+icon('right',17),'setting')}${act('method','AI 如何判断'+icon('right',17),'setting')}${act('offline','安装与离线使用'+icon('right',17),'setting')}
  <p class="sub">雀研 2.0 · 本机存档<br>Mortal © Equim · S42 权重由 haor 训练，使用 xzhe121 转换版。<a href="https://github.com/ttt2718/mjgame" target="_blank" rel="noopener">完整源代码</a> · <a href="./LICENSE.AGPL.txt" target="_blank" rel="noopener">AGPLv3+</a> · <a href="./NOTICE.txt" target="_blank" rel="noopener">模型与依赖许可</a><br>牌桌规则和标准、强档基于 Satoshi Kobayashi 的 majiang-core 和 majiang-ai。<a href="./LICENSE-majiang.txt" target="_blank" rel="noopener">MIT 许可</a></p>`]
  case 'offline':return ['安装到 iPhone',`<h3>${offline?'Mortal 已缓存，可离线使用':model===false?'Mortal 尚未加载':model&&!durable?'模型运行中，缓存不完整':'正在检查离线缓存'}</h3>
@@ -262,14 +276,15 @@ function handle(k,v){
  case 'mode':case 'dealer':case 'difficulty':u.config[k]=v;return paintDialog(true)
  case 'sound':prefs.sound=!prefs.sound;sound('tap');return prefsChange()
  case 'speed':prefs.speed=v;return prefsChange()
- case 'toggle':prefs.show=!prefs.show;return prefsChange()
+ case 'toggle':prefs.liveHints=!prefs.liveHints;return prefsChange()
  case 'doraSwitch':prefs.dora=!prefs.dora;return prefsChange()
  case 'live':if(u.dialog!=='player')u.rival=a?.rivals.find(r=>r.threat==='高')?.id||1;return open(k)
  case 'player':u.player=n;u.rival=n||1;return open(k)
- case 'settings':case 'offline':case 'method':case 'help':case 'log':case 'dora':case 'coach':return open(k)
+ case 'settings':case 'offline':case 'method':case 'help':case 'log':case 'dora':return open(k)
+ case 'coach':if(prefs.liveHints)open(k);return
  case 'focus':u.rival=n;return paintDialog(true)
- case 'rank':return selectRow(n)
- case 'choose':return selectRow(rankIndex,true)
+ case 'rank':if(prefs.liveHints)selectRow(n);return
+ case 'choose':if(prefs.liveHints)selectRow(rankIndex,true);return
  case 'tile':if(!busy)return select(n);return
  case 'riichi':riichi=!riichi;selected=-1;rankIndex=0;return paint()
  case 'confirm':return send(actionFor(g,selected,riichi))

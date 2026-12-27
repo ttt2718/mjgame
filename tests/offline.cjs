@@ -33,6 +33,7 @@ const mime={webp:'image/webp',svg:'image/svg+xml',html:'text/html',js:'applicati
  p.on('pageerror',m=>console.log(m))
  const url='http://127.0.0.1:8096/mjgame/'
  await p.goto(url)
+ await p.locator('#quick .hintSwitch').tap()
  await p.waitForFunction(()=>!!navigator.serviceWorker.controller && document.querySelectorAll('.rankrow').length===5)
  const order=await validate(p)
  assert.equal(downloads,42)
