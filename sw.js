@@ -2,8 +2,8 @@
 const base=self.registration.scope
 // Cache Storage is shared by Pages projects on this origin.
 const prefix='mjgame:'+base+':'
-const key=prefix+"07aea205828b"
-const files=["LICENSE-majiang.txt","app.js","assets/icon-180.png","assets/icon-192.png","assets/icon-512.png","assets/mark.svg","assets/seats.webp","assets/table.webp","index.html","manifest.webmanifest","style.css","worker.js"].map(path=>new URL(path,base).href)
+const key=prefix+"f493b37b554c"
+const files=["LICENSE-majiang.txt","LICENSE.AGPL.txt","NOTICE.txt","app.js","assets/icon-180.png","assets/icon-192.png","assets/icon-512.png","assets/mark.svg","assets/seats.webp","assets/table.webp","index.html","manifest.webmanifest","model-identity.json","riichi.wasm","s42.wasm","style.css","worker.js"].map(path=>new URL(path,base).href)
 self.addEventListener('install',e=>e.waitUntil((async()=>{
   const c=await caches.open(key)
   await c.addAll(files.map(url=>new Request(url,{cache:'reload'})))
