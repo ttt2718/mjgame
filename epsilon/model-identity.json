@@ -1,0 +1,18 @@
+{
+  "name": "Epsilon-Prism",
+  "version": "v760",
+  "players": 4,
+  "format": "float32-reordered",
+  "weights_bytes": 7066440,
+  "weights_sha256": "cbdeca1ffd3ccf06c94dc45aeb03eeb79410d02e322a3a81b5551a356d6607e4",
+  "index_sha256": "40a0e9d92d111326646802a8cfc440aa498a2cfe7f75fa1bf44557914f0ecabe",
+  "hand_shape_bytes": 6751626,
+  "hand_shape_sha256": "a59b5d4a5e87d60da8f8ed113f28eba4bb04430446d5abb0226235b88aa5d84c",
+  "inference_parameters": 1766610,
+  "weight_license": "MIT",
+  "code_license": "GPL-3.0-only",
+  "weights_source": "https://github.com/KoutaChan/Epsilon/tree/6a3698f",
+  "tokenizer_source": "https://github.com/nanomena/EpsilonJAX/tree/171b5a3c405ab01b8f63fe30200994117d87c047",
+  "javascript_port": "https://github.com/ryubosteri-art/mahjong-practice/tree/85376ddca2d01ed1579ffdf8844529f2ee71ff06",
+  "trained_or_quantized_here": false
+}
