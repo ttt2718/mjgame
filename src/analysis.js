@@ -1,6 +1,6 @@
 // All inputs come from the local seat's view. Numbers of tiles left mean "unseen",
 // including tiles held by rivals and in the dead wall. Shape and risk remain descriptive, even when
-// the ordering and declaration decisions come from the Mortal policy.
+// the ordering and declaration decisions come from the selected neural policy.
 import M from '@kobalab/majiang-core'
 
 const kinds = [...'mpsz'].flatMap(s => Array.from({length: s === 'z' ? 7 : 9}, (_, i) => s + (i + 1)))

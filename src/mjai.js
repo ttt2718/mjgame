@@ -1,5 +1,6 @@
 // majiang-core uses suit first and 0 for an aka five. Mortal's discard IDs
 // have the same order as its MJAI tile enum, with aka fives at the end.
+import M from '@kobalab/majiang-core'
 const tiles = [...'mps'].flatMap(s => [...'123456789'].map(n => s+n))
   .concat([...'1234567'].map(n => 'z'+n), ['m0','p0','s0']);
 const pais = tiles.map(([s,n]) =>
@@ -64,7 +65,7 @@ function meldEvent(actor, m) {
 // Rebuild one seat's view from this hand only, also after restoring a save.
 // Only read that seat's initial hand and draws. Never inspect the wall,
 // pending replies, final concealed hands or other seats' private draws.
-export function mjaiEvents(game, id) {
+export function mjaiEvents(game, id, withEpsilonFacts = false) {
   if (!seats.includes(id)) throw new Error('座位无效');
   const log = game._paipu.log.at(-1), q = log[0].qipai;
   const seat = (id + 4 - game.model.qijia) % 4;
@@ -79,7 +80,7 @@ export function mjaiEvents(game, id) {
     dora_marker:toMjai(q.baopai),
     tehais:seats.map(a => a === seat ? handTiles(q.shoupai[windOf(a)]) : Array(13).fill('?'))
   }];
-  let pendingReach = null;
+  let pendingReach = null, lastRinshan = false;
   for (let i=1; i<log.length; i++) {
     const e = log[i];
     // The core logs kaigang *after* the action that triggers it, but sends
@@ -96,6 +97,7 @@ export function mjaiEvents(game, id) {
     const meld = e.fulou || e.gang;
     if (draw) {
       const actor = actorOf(draw.l);
+      lastRinshan = !!e.gangzimo;
       events.push({type:'tsumo', actor, pai:actor === seat ? toMjai(draw.p) : '?'});
     } else if (e.dapai) {
       const {l,p} = e.dapai, actor = actorOf(l);
@@ -118,5 +120,10 @@ export function mjaiEvents(game, id) {
     events.push({type:'end_kyoku'});
   }
   if (game._status === 'jieju') events.push({type:'end_game'});
-  return {seat, events};
+  if(!withEpsilonFacts)return {seat,events};
+  const wind=game.model.player_id.indexOf(id), hand=game.model.shoupai[wind];
+  const draw=hand._zimo?.length===2?hand._zimo:null;
+  const before=draw?hand.clone().dapai(draw):hand;
+  const temporary=!game._neng_rong[wind] && M.Util.tingpai(before).some(p=>!game.model.he[wind].find(p));
+  return {seat, events, wall:game.model.shan.paishu, temporary, rinshan:lastRinshan};
 }

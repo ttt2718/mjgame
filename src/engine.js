@@ -80,18 +80,18 @@ class Table extends M.Game {
       const bot = id ? new Bot() : null;
       return {action: (msg, reply) => {
         if (!bot) return reply?.();
-        if (!this.replaying && difficulty==='mortal' && decide && reply &&
+        if (!this.replaying && ['mortal','epsilon'].includes(difficulty) && decide && reply &&
             (msg.zimo || msg.gangzimo || msg.fulou || msg.dapai || msg.gang)) {
           const legal=options(this,this.model.player_id.indexOf(id));
           let answer={};
           if (legal.length) {
             try {
-              const a=legal.length===1 ? legal[0] : decide(mjaiEvents(this,id),legal,mode).pick;
-              if (!legal.includes(a)) throw Error('Mortal 未返回合法动作');
+              const a=legal.length===1 ? legal[0] : decide(mjaiEvents(this,id,difficulty==='epsilon'),legal,mode,difficulty).pick;
+              if (!legal.includes(a)) throw Error(difficulty+' 未返回合法动作');
               answer=toReply(a,msg.dapai || msg.gang ? 'call' : 'discard');
             } catch (error) {
               this.fallbacks++;
-              console.warn('Mortal 暂用规则对手', error);
+              console.warn(difficulty+' 暂用规则对手', error);
               return botAction(bot,msg,reply);
             }
           }
@@ -237,7 +237,7 @@ function outcome(g) {
 
 export class Engine {
   constructor({mode = 'east', dealer = 0, difficulty = 'strong'} = {}, resume = null, decide = null) {
-    if (!Object.hasOwn(MODES, mode) || !IDS.includes(dealer) || !['normal','strong','mortal'].includes(difficulty))
+    if (!Object.hasOwn(MODES, mode) || !IDS.includes(dealer) || !['normal','strong','mortal','epsilon'].includes(difficulty))
       throw new Error('对局设置无效');
     this.config = {mode, dealer, difficulty};
     const g = this.game = new Table(this.config, resume?.start, decide);

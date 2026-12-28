@@ -58,7 +58,7 @@ export function controls(g,selected,riichi,busy) {
 export function board(g,selected,riichi,prefs,busy){
  return `<section class="board" aria-label="日麻牌桌">
   <div class="frame"></div>
-  ${act('new',modes[g.mode]+'<span>·</span>'+({mortal:'Mortal',strong:'强档',normal:'标准'}[g.effective||g.difficulty])+icon('down',14),'mode')}
+  ${act('new',modes[g.mode]+'<span>·</span>'+({epsilon:'Epsilon',mortal:'Mortal',strong:'强档',normal:'标准'}[g.effective||g.difficulty])+icon('down',14),'mode')}
   ${act('dora','<span>宝牌指示</span><span class="strip">'+series(g.dora)+'<span class="back"></span>'.repeat(5-g.dora.length)+'</span>','dora')}
   ${[1,2,3].map(i=>backs(g,i)).join('')}
   ${compass(g)}

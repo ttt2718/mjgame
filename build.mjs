@@ -12,8 +12,9 @@ writeFileSync('dist/NOTICE.txt',[
   '雀研 2.0 · Mortal v4 · haor/Mortal-S42 · xzhe121/Mortal-S42-onnx',
   'Source (including changes, build scripts & licenses): https://github.com/ttt2718/mjgame',
   '2026-12-27: ported libriichi and inference to browser WASM. FP32 weights repacked for SIMD.',
+  '2026-12-28: integrated Epsilon-Prism v760 from mahjong-practice 85376dd and EpsilonJAX 171b5a3; weights and shape table unchanged.',
   'Original release notice follows.',
-  ...['network/NOTICE','network/LICENSE','encoder/THIRD-PARTY.txt'].map(path=>readFileSync(path,'utf8'))
+  ...['network/NOTICE','network/LICENSE','encoder/THIRD-PARTY.txt','epsilon/NOTICE-EpsilonJAX.txt','epsilon/LICENSE-weights.txt','epsilon/LICENSE-Nyanten.md'].map(path=>readFileSync(path,'utf8'))
 ].join('\n\n'))
 await build({entryPoints:['src/app.js','src/worker.js','src/style.css'],outdir:'dist',bundle:true,external:['./assets/*'],target:'safari15.4',format:'iife',minify:true,charset:'utf8',legalComments:'inline'})
 const files=readdirSync('dist',{recursive:true,withFileTypes:true}).filter(f=>f.isFile()).map(f=>f.parentPath.slice(4).replaceAll('\\','/').slice(1)+(f.parentPath==='dist'?'':'/')+f.name).sort()
@@ -34,3 +35,4 @@ for(const p of JSON.parse(readFileSync('network/model/parts.json'))){
     throw Error('Missing or corrupt model part '+p.name)
   cpSync(path,'dist/model/'+p.name)
 }
+cpSync('epsilon','dist/epsilon',{recursive:true})

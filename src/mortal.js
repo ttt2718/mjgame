@@ -46,6 +46,6 @@ export function policy(encode, evaluate) {
         pick=selection[0].action
       }
     }
-    return {pick,discards,guarded:!!guarded}
+    return {pick,discards,guarded:!!guarded,model:'mortal'}
   }
 }
