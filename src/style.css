@@ -108,6 +108,9 @@ nav .on{color:var(--gold)}nav .on:after{content:'';position:absolute;bottom:-1px
 #coach,.sheet,.modal{background:linear-gradient(135deg,#152d2b,#102524 65%);border:1px solid #bdd9c924;border-radius:18px;box-shadow:0 4px 18px #0001}
 #coach{padding:clamp(16px,1.55cqw,28px);overflow:auto;display:flex;flex-direction:column;gap:clamp(12px,1.9cqh,24px);scrollbar-width:thin;scrollbar-color:#415955 transparent}
 #coach>*{flex-shrink:0}.coachheading h2 svg,.sheet h3 svg,.reason strong svg{color:var(--gold)}
+.sideTabs{position:sticky;top:0;z-index:2;display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;border:1px solid #bdd9c918;border-radius:12px;background:#0b201ef5;backdrop-filter:blur(10px)}
+.sideTabs button{min-height:38px;border-radius:8px;color:var(--muted);font-size:14px}.sideTabs button.on{color:var(--gold);background:#2d4740;box-shadow:0 1px 4px #0002}
+#coach .reader h3:not(:first-child),#coach .reader h4{margin:18px 0 10px}#coach .reader p{margin:10px 0}#coach .reader .choices{margin:10px 0}
 .coachheading .icon{margin:-4px -7px -4px 0}.coachheading h2{font-size:20px}
 .metrics{display:grid;grid-template-columns:repeat(3,1fr);text-align:center;padding:16px 0;border-radius:12px;background:#061d1b77;border:1px solid #c3f8e611}
 .metrics>div{display:grid;gap:5px;align-content:center}.metrics>div+div{border-left:1px solid #d0ebde26}

@@ -13,7 +13,7 @@ const prefs={sound:true,liveHints:false,speed:'standard',dora:true,recommendMode
 const u={tab:'play',dialog:'',lesson:-1,answer:-1,done:get('done',{}),fromLesson:false,
  manual:get('manual',{hand:[],dora:[],visible:[],which:'hand',wind:1,round:0}),mi:0,ma:null,
  stats:get('stats',{rounds:0,wins:0,loss:0,gain:0}),reviews:get('reviews',[]),onlyDiff:false,ri:0,ra:null,
- config:{mode:'south',difficulty:'epsilon',dealer:0},rival:1}
+ config:{mode:'south',difficulty:'epsilon',dealer:0},rival:1,side:'coach'}
 let g=null,a=null,busy=false,riichi=false,selected=-1,timer,offline=false,rankIndex=0,scene=0
 let shell=false, models=null, durable=false, cacheReady=false
 const installProgress={epsilon:0,mortal:0},installTotal=13820790+43374780
@@ -135,6 +135,8 @@ function send(action){
  move('act',action)
 }
 const portrait=matchMedia('(orientation: portrait)')
+const compactSidebar=matchMedia('(max-width: 970px), (max-height: 605px)')
+const desktopSidebar=()=>!compactSidebar.matches
 const rotated=()=>portrait.matches && document.body.classList.contains('landscape')
 const handAxis=e=>rotated()?e.clientY:e.clientX
 function header(){
@@ -164,12 +166,20 @@ function coach(full=false){
  ${full&&row?act('choose',row.riichi?'选择立直切'+tileName(row.tile):'选中'+tileName(row.tile),'gold wide'):''}
  ${act('live',icon('scan',18)+' 读牌器 <span>余牌与防守</span>'+icon('right',16),'readbtn')}`
 }
+function sideTabs(){
+ return `<div class="sideTabs" aria-label="牌桌分析">${act('side:coach',icon('ai',17)+' 推荐',u.side==='coach'?'on':'')}${act('side:reader',icon('scan',17)+' 读牌器',u.side==='reader'?'on':'')}</div>`
+}
 function paintCoach(){
  if(!g||!$('#coach'))return
+ if(u.side==='reader'){
+   $('#coach').innerHTML=sideTabs()+readBoard(g,a,u.rival)
+ }else{
+   const title=a?.decision?modelLabel(a.decision.model):'AI 教练'
+   $('#coach').innerHTML=sideTabs()+`<div class="between coachheading"><h2>${icon('ai',23)} ${title}</h2>${hintSwitch()}</div>${coach()}`
+ }
  const t=a?.rows[0]
  const outcomeHint=a?.decision ? (['discard','riichi'].includes(a.decision.pick.type)?'':a.advice) : g.actions.some(x=>x.type==='tsumo'||x.type==='ron')?'可以和牌':a?.advice?.startsWith('可考虑')?'查看杠牌建议':''
  const title=a?.decision?modelLabel(a.decision.model):'AI 教练'
- $('#coach').innerHTML=`<div class="between coachheading"><h2>${icon('ai',23)} ${title}</h2>${hintSwitch()}</div>${coach()}`
  const quick=$('#quick')
  const reader=act('live',icon('scan',19),'icon','实时读牌器')
  if(!prefs.liveHints){
@@ -291,11 +301,17 @@ function handle(k,v){
  }
  case 'toggle':prefs.liveHints=!prefs.liveHints;return prefsChange()
  case 'doraSwitch':prefs.dora=!prefs.dora;return prefsChange()
- case 'live':if(u.dialog!=='player')u.rival=a?.rivals.find(r=>r.threat==='高')?.id||1;return open(k)
+ case 'side':u.side=v;u.dialog='';paint();schedule();return
+ case 'live':
+   if(u.dialog!=='player')u.rival=a?.rivals.find(r=>r.threat==='高')?.id||1
+   if(desktopSidebar()){u.side='reader';u.dialog='';paint();schedule();return}
+   return open(k)
  case 'player':u.player=n;u.rival=n||1;return open(k)
  case 'settings':case 'offline':case 'method':case 'help':case 'log':case 'dora':return open(k)
  case 'coach':if(prefs.liveHints)open(k);return
- case 'focus':u.rival=n;return paintDialog(true)
+ case 'focus':u.rival=n
+   if(u.side==='reader'&&!u.dialog&&desktopSidebar()){paintCoach();return}
+   return paintDialog(true)
  case 'rank':if(prefs.liveHints)selectRow(n);return
  case 'choose':if(prefs.liveHints)selectRow(rankIndex,true);return
  case 'tile':if(!busy)return select(n);return
