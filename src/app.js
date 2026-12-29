@@ -332,6 +332,62 @@ function paint(){
  }else $('#main').innerHTML=u.tab==='lessons'?school(u):u.tab==='scan'?manual(u):historyPage(u)
  paintDialog()
 }
+let controller=navigator.serviceWorker?.controller,checking=false,upgrade=false
+function updateButton(){
+ const label=upgrade?'新版已就绪，点击刷新':checking?'正在检查更新…':'检查更新'
+ return act('checkUpdate',label+icon('redo',18),'setting')
+}
+function refreshUpdateButton(){
+ if(['settings','offline'].includes(u.dialog))paintDialog(true)
+}
+navigator.serviceWorker?.addEventListener('controllerchange',()=>{
+ const next=navigator.serviceWorker.controller
+ if(controller&&next&&next!==controller){
+  const ready=()=>{if(next.state==='activated'){upgrade=true;refreshUpdateButton()}}
+  next.addEventListener('statechange',ready);ready()
+ }
+ controller=next
+ refreshUpdateButton()
+})
+async function checkUpdate(){
+ if(upgrade){
+  if(busy)return toast('请等当前操作结束后再刷新')
+  location.reload()
+  return
+ }
+ if(checking)return
+ if(!navigator.serviceWorker)return toast('当前浏览器不支持离线更新')
+ if(!navigator.onLine)return toast('当前离线，请联网后检查更新')
+ checking=true;refreshUpdateButton()
+ try{
+  const reg=await navigator.serviceWorker.getRegistration('./')
+  if(!reg?.active)return toast('离线安装尚未完成，请稍后重试')
+  const old=reg.active
+  let next=reg.installing||reg.waiting
+  if(!next){
+   await reg.update()
+   next=reg.installing||reg.waiting||(reg.active!==old?reg.active:null)
+  }
+  if(next&&next.state!=='activated'){
+   toast('正在下载新版，完成后可刷新')
+   await new Promise((resolve,reject)=>{
+    const timer=setTimeout(()=>done(false),45000)
+    function done(ok){
+     clearTimeout(timer);next.removeEventListener('statechange',changed)
+     if(ok)resolve();else reject(new Error('Update incomplete'))
+    }
+    function changed(){
+     if(next.state==='activated')done(true)
+     if(next.state==='redundant')done(false)
+    }
+    next.addEventListener('statechange',changed);changed()
+   })
+  }
+  if(next)upgrade=true
+  toast(upgrade?'新版已就绪，点击刷新即可使用':'已是最新版本')
+ }catch{toast('检查更新未完成，请联网后重试')}
+ finally{checking=false;refreshUpdateButton()}
+}
 function dialogContent(){
  switch(u.dialog){
  case 'new':return ['新对局',`<h3>对局长度</h3>${choices('mode',modes,u.config.mode)}<p class="sub">一局战打完一手结算。东风战打东场，半庄战打东、南两场。连庄或延长会增加局数。</p>
@@ -339,11 +395,11 @@ function dialogContent(){
  <p class="sub">${['mortal','epsilon'].includes(u.config.difficulty)?(models?.[u.config.difficulty]?.error?modelLabel(u.config.difficulty)+' 未启动，当前使用强档。联网后可重试。':'三家使用 '+modelLabel(u.config.difficulty)+'，本机运行。'+ (u.config.difficulty==='epsilon'?'Epsilon-Prism v760 为四人半庄正式权重。':'Mortal v4 · S42；东风战与一局战不具备同等的终局判断。')):u.config.difficulty==='strong'?'三家 AI 会向后搜索牌形变化，考虑和牌价值与防守。':'按一巡牌效和役种路线出牌，适合熟悉规则。'}</p>
  <h3>开局庄家</h3>${choices('dealer',{0:'自己',random:'随机'},u.config.dealer)}
  <p class="sub">开始后会替换当前牌局，保留已记录的复盘与进度。</p>${act('start','开始对局','gold wide')}`]
- case 'settings':return ['设置',`<p class="sub">${models?.epsilon.loaded?'Epsilon v760 已启动':'Epsilon 未启动'} · ${models?.mortal.loaded?'Mortal S42 已启动':'Mortal 未启动'} · ${offline?'双模型离线就绪':'正在检查离线安装'}</p><h3>前五推荐引擎</h3>${choices('recommendModel',{epsilon:'Epsilon-Prism',mortal:'Mortal S42'},prefs.recommendModel)}<p class="sub">对手与推荐分别保存。切换推荐后按当前公开信息重新计算。</p><h3>对手出牌速度</h3>${choices('speed',{slow:'慢速',standard:'标准',fast:'快速'},prefs.speed)}
+ case 'settings':return ['设置',`${updateButton()}<p class="sub">${models?.epsilon.loaded?'Epsilon v760 已启动':'Epsilon 未启动'} · ${models?.mortal.loaded?'Mortal S42 已启动':'Mortal 未启动'} · ${offline?'双模型离线就绪':'正在检查离线安装'}</p><h3>前五推荐引擎</h3>${choices('recommendModel',{epsilon:'Epsilon-Prism',mortal:'Mortal S42'},prefs.recommendModel)}<p class="sub">对手与推荐分别保存。切换推荐后按当前公开信息重新计算。</p><h3>对手出牌速度</h3>${choices('speed',{slow:'慢速',standard:'标准',fast:'快速'},prefs.speed)}
  ${[['sound','牌桌音效'],['toggle','实时 AI 推荐'],['doraSwitch','高亮手中宝牌']].map(([k,t],i)=>act(k,t+'<i class="switch '+([prefs.sound,prefs.liveHints,prefs.dora][i]?'on':'')+'"></i>','setting')).join('')}
  ${act('tab:replay','生涯复盘'+icon('right',17),'setting')}${act('help','打法与规则'+icon('right',17),'setting')}${act('method','AI 如何判断'+icon('right',17),'setting')}${act('offline','安装与离线使用'+icon('right',17),'setting')}
  <p class="sub">雀研 2.1 · 本机存档<br>Epsilon-Prism v760 © KoutaChan（MIT 权重，GPL-3.0 推理移植）；Mortal © Equim · S42 权重由 haor 训练，使用 xzhe121 转换版。<a href="https://github.com/ttt2718/mjgame" target="_blank" rel="noopener">完整源代码</a> · <a href="./LICENSE.AGPL.txt" target="_blank" rel="noopener">AGPLv3+</a> · <a href="./NOTICE.txt" target="_blank" rel="noopener">模型与依赖许可</a><br>牌桌规则和标准、强档基于 Satoshi Kobayashi 的 majiang-core 和 majiang-ai。<a href="./LICENSE-majiang.txt" target="_blank" rel="noopener">MIT 许可</a></p>`]
- case 'offline':return ['安装到 iPhone',`<h3>${offline?'Epsilon 与 Mortal 已缓存，可离线切换':!cacheReady?'正在下载并校验两套模型':!durable?'模型运行中，缓存不完整':'两套模型尚未全部缓存'}</h3>
+ case 'offline':return ['安装到 iPhone',`${updateButton()}<h3>${offline?'Epsilon 与 Mortal 已缓存，可离线切换':!cacheReady?'正在下载并校验两套模型':!durable?'模型运行中，缓存不完整':'两套模型尚未全部缓存'}</h3>
  ${!offline?'<p>请确保有足够的可用空间，联网重试。存档会自动恢复，已校验的分块会保留。</p>'+act('retry','重新加载模型','gold wide'):''}
  <p class="sub">Epsilon ${models?.epsilon.cached?'已缓存':'未缓存'} · Mortal ${models?.mortal.cached?'已缓存':'未缓存'}</p>
  <p>在 Safari 中打开当前页面，点分享菜单，选择「添加到主屏幕」，如有「作为网页 App 打开」请开启。</p><p>从主屏幕打开一次，保持联网直到右上角显示「双模型离线就绪」。起飞前可以开飞行模式，关闭再打开确认。</p>
@@ -426,6 +482,7 @@ function handle(k,v){
  case 'tab':if(v==='replay'){u.match=null;u.archive=null;u.scope=null;u.settlement=false;u.onlyDiff=false}
    if(g)setTab(v);return
  case 'close':return open('')
+ case 'checkUpdate':return checkUpdate()
  case 'retry':if(!busy)location.reload();return
  case 'skip':worker.postMessage({type:'skip'});return
  case 'new':if(busy||!g)return;u.config={mode:g.mode,difficulty:g.difficulty,dealer:'0'};return open('new')
