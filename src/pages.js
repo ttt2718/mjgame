@@ -60,12 +60,19 @@ export function historyPage(u) {
 export function review(u){
  const r=u.reviews[u.review],a=u.ra
  if(!r)return ''
- const picked=a?.rows.find(row=>row.tile===r.pick.tile)
+ const rows=a?.rows||[]
+ const picked=rows.find(row=>row.tile===r.pick.tile)
+ const best=rows.find(row=>row.tile===r.best.tile)
+ const peers=rows.filter(row=>row.shanten===picked?.shanten)
+ const widest=picked&&peers.length>1&&picked.total>0&&peers.every(row=>row.total<=picked.total)
+ const tied=peers.some(row=>row!==picked&&row.total===picked?.total)
+ const note=widest?'同向听中进张'+(tied?'并列':'')+'最多':picked?.reason
+ const line=(label,t,reach,row,detail)=>`<div class="reason"><strong>${label} · ${reach?'立直切':''}${tileName(t)}${row?' ｜ '+progress(row.shanten)+' · '+row.total+' 枚进张':''}</strong>${detail?`<p>${detail}</p>`:''}</div>`
  return `<h3>${r.label} · 第 ${r.turn} 巡</h3>${strip(r.state.hand)}
  ${r.state.players[0].melds.map(meld).join('')}
- <p>你选择了${r.pick.type==='riichi'?'立直':''}切${tileName(r.pick.tile)}。${decisionName(r.decision)} 首选切牌为${r.best.riichi?'立直切':''}${tileName(r.best.tile)}。</p>
- ${a?`${picked?`<div class="reason"><strong>你的切牌 · ${progress(picked.shanten)} · ${picked.total} 枚</strong><p>${picked.reason}。</p></div>`:''}
- ${ranking(a,u.ri,'reviewrank')}${analysisDetail(a,u.ri)}`:'<p>正在复算…</p>'}
+ ${line('你的选择',r.pick.tile,r.pick.type==='riichi',picked,note)}
+ ${line(r.decision?'AI 首选':'牌效首选',r.best.tile,r.best.riichi,best,r.decision?decisionName(r.decision)+' 综合评分最高。':'按当时的牌效分析排序。')}
+ ${a?`${ranking(a,u.ri,'reviewrank')}${analysisDetail(a,u.ri)}`:'<p>正在复算…</p>'}
  <h3>当时的牌河</h3>${rivers(r.state)}`
 }
 export function rivers(g,ids=[0,1,2,3]){
