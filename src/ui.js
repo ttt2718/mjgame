@@ -14,7 +14,7 @@ export function actionFor(g,i,riichi=false) {
 }
 function player(g,i) {
   const p=g.players[i],active=(g.phase==='call'?0:g.turn)===i
-  return act('player:'+i,`${av(i)}<span class="nametag"><span><b class="wind ${p.wind===0?'oya':''}">${winds[p.wind]}</b>${names[i]}</span><strong>${num(p.score)}</strong></span>${p.riichi?'<i class="riitag">立直</i>':''}`,`player seat${i} ${active?'active':''}`,names[i]+' · 查看牌河')
+  return act('player:'+i,`${av(i)}<span class="nametag"><span><b class="wind ${p.wind===0?'oya':''}">${winds[p.wind]}</b>${names[i]}</span><strong>${num(p.score)}</strong></span>${p.riichi?'<i class="riitag">立直</i>':''}`,`player seat${i} ${p.riichi?'declared':''} ${active?'active':''}`,names[i]+' · 查看牌河')
 }
 function backs(g,i) {
   const p=g.players[i]
@@ -22,12 +22,19 @@ function backs(g,i) {
 }
 function river(g,i) {
   const p=g.players[i],last=g.last, list=p.river
-  return `<div class="river pos${i} ${list.length>18?'tight':''}">${list.map((t,k)=>tile(t,[(t.includes('*')?'declaration':''),(/[+=-]$/.test(t)?'claimed':''),(k===list.length-1&&last?.type==='discard'&&last.player===i?'latest':'')].join(' '))).join('')}</div>`
+  const tiles=list.map((t,k)=>tile(t,[
+   t.includes('*')?'declaration':'',/[+=-]$/.test(t)?'claimed':'',
+   k===list.length-1&&last?.type==='discard'&&last.player===i?'latest':''
+  ].join(' ')))
+  const lines=[]
+  for(let k=0;k<tiles.length;k+=6)lines.push(`<div class="riverLine">${tiles.slice(k,k+6).join('')}</div>`)
+  return `<div class="river pos${i} ${list.length>18?'tight':''}">${lines.join('')}</div>`
 }
 function compass(g) {
   return `<div class="compass"><div class="inner"><div class="round">${title(g)}</div>
    <span class="wall">余 <b>${g.left}</b> 枚</span>
    <div class="counters"><i></i>${g.honba}<i></i>${g.sticks}</div></div>
+   ${g.players.map((p,i)=>p.riichi?`<span class="reachStick stick${i}" role="img" aria-label="${names[i]}的立直棒"></span>`:'').join('')}
    ${g.players.map((p,i)=>`<span class="compassWind cw${i} ${(g.phase==='call'?0:g.turn)===i?'active':''}">${winds[p.wind]}</span>`).join('')}</div>`
 }
 export function handView(g,selected,riichi,prefs) {
@@ -42,7 +49,7 @@ export function controls(g,selected,riichi,busy) {
   let line='', buttons=''
   if(g.phase==='discard') {
     line=riichi?'选择立直宣言牌':selected!==-1?'再点一次打出'+tileName(g.hand[selected]):'请选择要打出的牌'
-    if(g.actions.some(a=>a.type==='riichi'))buttons+=act('riichi',riichi?'取消立直':'立直',riichi?'secondary':'danger')
+    if(g.actions.some(a=>a.type==='riichi'))buttons+=act('riichi',riichi?'取消立直':'立直',riichi?'secondary':'danger canReach')
     if(selected!==-1)buttons+=act('confirm',riichi?'立直 · 打出':'打出 '+tileName(g.hand[selected]),'gold')
   }else if(g.phase==='call'){
     line=names[g.last.player]+(g.last.type==='kan'?' 加杠 ':' 打出 ')+tileName(g.last.tile)

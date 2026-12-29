@@ -1,3 +1,4 @@
+import {callBuffer,readyCue} from './riichi.js'
 import {icon,tile,tileName,tileKey,series,suits,tileDefs,logo,winds} from './art.js'
 import {act,names,title,choices,strip,ranking,analysisDetail,readBoard,num,modes,progress,taketile,board,actionFor,waitsBox,labels} from './ui.js'
 import {school,manual,historyPage,review,rivers,outcome} from './pages.js'
@@ -112,12 +113,59 @@ function loading(value=0){
   $('#installpct').textContent=value===100?'正在启动模型…':value+'%'
  }
 }
-let audio
+let audio,master,localCall,announcement,callUntil=0
+function announce(){
+ const fallback=()=>{
+  if(!prefs.sound||!audio||performance.now()>callUntil)return
+  const src=audio.createBufferSource()
+  src.buffer=localCall??=callBuffer(audio)
+  src.connect(master);src.start()
+ }
+ const synth=window.speechSynthesis
+ const voice=synth?.getVoices().find(v=>v.localService&&/^ja[-_]/i.test(v.lang))
+ if(!voice){fallback();return}
+ const line=new SpeechSynthesisUtterance('リーチ！')
+ line.voice=voice;line.lang='ja-JP';line.volume=1;line.pitch=1.15;line.rate=.99
+ let started=false
+ line.onstart=()=>{started=true}
+ line.onerror=()=>{if(announcement===line&&!started){announcement=null;fallback()}}
+ announcement=line
+ synth.speak(line)
+ setTimeout(()=>{
+  if(!started&&announcement===line){
+   announcement=null;synth.cancel();fallback()
+  }
+ },220)
+}
+function muteTable(){
+ announcement=null
+ window.speechSynthesis?.cancel()
+ if(master)master.gain.value=0
+}
+function notice(before,after,type){
+ if(type==='restore'||after.result||after.end)return
+ const d=after.last
+ if(d?.type==='discard'&&d.riichi&&after.discards.length>(before?.discards?.length||0)){
+  callUntil=performance.now()+1050
+  sound('reach')
+  const board=$('.board')
+  if(board&&u.tab==='play'){
+   const banner=document.createElement('div')
+   banner.className='reachBanner';banner.setAttribute('role','status')
+   banner.innerHTML=`<small>${winds[after.players[d.player].wind]}家 · ${names[d.player]}</small><b>立直</b>`
+   board.appendChild(banner)
+   setTimeout(()=>banner.remove(),1080)
+  }
+ }else if(after.phase==='discard'&&after.actions.some(a=>a.type==='riichi'))sound('ready')
+}
 function sound(kind){
  if(!prefs.sound)return
  try{
    audio??=new (window.AudioContext||window.webkitAudioContext)()
-   if(audio.state==='suspended')audio.resume()
+   if(!master){master=audio.createGain();master.connect(audio.destination)}
+   if(audio.state!=='running')audio.resume().catch(()=>{})
+   if(kind==='ready')return readyCue(audio,master)
+   if(kind==='reach')return announce()
    if(!kind)return
    const d=kind==='place'?.09:.045
    const b=audio.createBuffer(1,Math.floor(audio.sampleRate*d),audio.sampleRate),arr=b.getChannelData(0)
@@ -125,7 +173,7 @@ function sound(kind){
      const t=i/audio.sampleRate
      arr[i]=(.45*(Math.random()-.5)+.55*Math.sin(t*(kind==='place'?6200:9600))+.28*Math.sin(t*14860))*Math.exp(-t*95)*.34
    }
-   const src=audio.createBufferSource();src.buffer=b;src.connect(audio.destination);src.start()
+   const src=audio.createBufferSource();src.buffer=b;src.connect(master);src.start()
  }catch{}
 }
 const worker=new Worker('./worker.js')
@@ -153,7 +201,7 @@ function schedule(){
  clearTimeout(timer)
  if(!g||g.phase!=='auto'||busy||u.dialog||u.tab!=='play'||document.hidden)return
  const delay={slow:1250,standard:620,fast:115}[prefs.speed]
- timer=setTimeout(()=>move('step'),g.last?.type==='draw'?delay*.26:delay)
+ timer=setTimeout(()=>move('step'),Math.max(callUntil-performance.now(),g.last?.type==='draw'?delay*.26:delay))
 }
 function move(type,payload){
  if(busy)return
@@ -195,6 +243,7 @@ function move(type,payload){
      if(['coach','live'].includes(u.dialog))paintDialog(true)
    })
    if(u.tab==='play')paint()
+   notice(previous,g,type)
    schedule()
  })
 }
@@ -382,7 +431,11 @@ function handle(k,v){
  case 'new':if(busy||!g)return;u.config={mode:g.mode,difficulty:g.difficulty,dealer:'0'};return open('new')
  case 'start':if(busy)return;u.dialog='';u.tab='play';paintDialog();return move('new',{...u.config,dealer:u.config.dealer==='random'?Math.floor(Math.random()*4):0})
  case 'mode':case 'dealer':case 'difficulty':u.config[k]=v;return paintDialog(true)
- case 'sound':prefs.sound=!prefs.sound;sound('tap');return prefsChange()
+ case 'sound':
+   prefs.sound=!prefs.sound
+   if(!prefs.sound)muteTable()
+   else {master=null;sound('tap')}
+   return prefsChange()
  case 'speed':prefs.speed=v;return prefsChange()
  case 'recommendModel':{
    prefs.recommendModel=v;put('prefs',prefs);a=null;const ticket=++scene;paint()
@@ -479,6 +532,7 @@ function preview(index){
  zoom.style.top=(y-13)+'px'
 }
 document.addEventListener('pointerdown',e=>{
+ if(prefs.sound&&audio?.state!=='running')sound()
  ignoreOnce=false
  const b=e.target.closest('.piece.legal')
  if(!b||e.pointerType!=='touch'||busy||!e.isPrimary)return
