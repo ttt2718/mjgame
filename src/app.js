@@ -198,6 +198,7 @@ function paint(){
  if(u.tab==='play'){
   if(!g)return
   $('#main').innerHTML=`<div class="tablewrap">${board(g,selected,riichi,prefs,busy)}<aside id="coach"></aside><div id="quick"></div></div>`
+  highlightTiles()
   paintCoach()
  }else $('#main').innerHTML=u.tab==='lessons'?school(u):u.tab==='scan'?manual(u):historyPage(u)
  paintDialog()
@@ -352,10 +353,30 @@ function handle(k,v){
 // Long press or scrub on a touch screen to preview a full-size tile.
 // Releasing only selects it. Confirm requires another deliberate action.
 let touch=null, ignoreOnce=false
+// Compare only rendered faces. Red and plain fives share a visual key.
+function highlightTiles(face){
+ const board=$('.board')
+ if(!board)return
+ const kind=(face||board.querySelector('.piece.selected .tile'))?.dataset.kind
+ for(const t of board.querySelectorAll('.tile[data-kind]'))
+  t.classList.toggle('matching',t.dataset.kind===kind)
+}
+function boardFace(el){
+ return el?.closest?.('.board .tile')||el?.closest?.('.board .piece')?.querySelector('.tile')
+}
+document.addEventListener('pointerover',e=>{
+ const face=boardFace(e.target)
+ if(face&&e.isPrimary)highlightTiles(face)
+})
+document.addEventListener('pointerout',e=>{
+ if(e.isPrimary&&boardFace(e.target)&&!boardFace(e.relatedTarget))highlightTiles()
+})
+window.addEventListener('blur',()=>highlightTiles())
 function preview(index){
  if(!touch)return
  const b=$('.piece[data-do="tile:'+index+'"]')
  if(!b)return
+ highlightTiles(b.querySelector('.tile'))
  touch.index=index;touch.shown=true
  let zoom=$('#zoom')
  if(!zoom){zoom=document.createElement('div');zoom.id='zoom';$('#app').appendChild(zoom)}

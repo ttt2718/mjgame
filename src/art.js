@@ -44,7 +44,7 @@ function face(t){
  const a={2:[[32,24,g],[32,68,green]],3:p?[[15,19,navy],[32,46,red],[49,73,green]]:[[32,24,navy],[17,66,g],[47,66,g]],4:[[17,25,g],[47,25,g],[17,67,g],[47,67,g]],5:[[14,19,g],[50,19,g],[32,46,red],[14,73,g],[50,73,g]],6:[],7:[],9:[]}
  for(let row=0;row<3;row++) {
    const y=17+29*row
-   for(let j=0;j<2;j++)a[6].push([17+30*j,y,p&&row===0?green:p?red:g])
+   for(let j=0;j<2;j++)a[6].push(p?[17+30*j,y,row===0?green:red]:[18+28*j,16+30*row,'#008045'])
    for(let j=0;j<3;j++)a[9].push([12+20*j,y,[p?green:g,red,navy][row]])
  }
  a[7]=p?[[11,13,green],[31,23,green],[52,33,green],[17,52,red],[47,52,red],[17,75,red],[47,75,red]]:[[32,17,red],...a[9].slice(3).map(([x,y])=>[x,y,g])]
@@ -53,7 +53,7 @@ function face(t){
 }
 export const tileDefs='<svg height="0" width="0" style="position:absolute;pointer-events:none" aria-hidden="true"><defs>'+[...suits.flat(),'m0','p0','s0'].map(t=>`<symbol id="t${t}" viewBox="0 0 64 92">${face(t)}</symbol>`).join('')+'</defs></svg>'
 export function tile(t,cls='') {
- return `<span class="tile ${cls}" role="img" aria-label="${tileName(t)}"><svg viewBox="0 0 64 92" aria-hidden="true"><use href="#t${t.slice(0,2)}"/></svg></span>`
+ return `<span class="tile ${cls}" data-kind="${tileKey(t)}" role="img" aria-label="${tileName(t)}"><svg viewBox="0 0 64 92" aria-hidden="true"><use href="#t${t.slice(0,2)}"/></svg></span>`
 }
 export const series=tiles=>tiles.map(t=>tile(t)).join('')
 export const meld=m=>`<span class="meld">${[...m.matchAll(/(\d)([+=-]?)/g)].map(([_,n,turn],i)=>/^.\d{4}$/.test(m)&&(i===0||i===3)?'<span class="back"></span>':tile(m[0]+n,turn?'from':'')).join('')}</span>`

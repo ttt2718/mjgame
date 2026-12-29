@@ -80,7 +80,7 @@ nav .on{color:var(--gold)}nav .on:after{content:'';position:absolute;bottom:-1px
 .pos1{--angle:-90deg}.pos2{--angle:180deg}.pos3{--angle:90deg}
 .river.tight{--tile:calc(var(--rw)*.81);grid-auto-rows:calc(var(--rw)*1.12)}
 .claimed{opacity:.4}.tile.declaration:after{content:'';position:absolute;left:0;right:0;bottom:0;height:11%;background:#e44033}
-.latest,.matching{outline:2px solid #ffc64a;z-index:1}.latest{box-shadow:0 0 12px #ffbd45;animation:place .18s ease-out}
+.latest{outline:2px solid #ffc64a;z-index:1}.latest{box-shadow:0 0 12px #ffbd45;animation:place .18s ease-out}
 @keyframes place{from{transform:translateY(4px) scale(1.18)}}
 .hand{display:flex;justify-content:center;align-items:center;gap:min(.14cqw,2px);bottom:3.4cqh;position:absolute;left:0;right:0;--tile:var(--tw)}
 .piece{position:relative;transition:transform .12s}.piece.draw{margin-left:1.1cqw}
@@ -310,3 +310,11 @@ progress{display:block;accent-color:var(--gold);width:140px;height:7px;margin-to
 .quickbar>b{overflow:hidden;text-overflow:ellipsis}
 
 @container screenbox (max-width:420px) and (min-height:501px){#quick .quickbar>span:not(.tile){display:none}.hintSwitch{padding:0 8px}}
+
+.board .tile{pointer-events:auto}
+.board .tile.matching{
+ background:linear-gradient(145deg,#fffac6,#ffdc76);
+ outline:2px solid #ffc443;outline-offset:-1px;
+ box-shadow:inset 0 0 0 2px #fff3ab,0 0 9px #ffbd45ad;
+}
+.board .piece.locked:has(.matching){filter:none}

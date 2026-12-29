@@ -20,9 +20,9 @@ function backs(g,i) {
   const p=g.players[i]
   return `<div class="rack side${i}" aria-hidden="true">${'<span class="back"></span>'.repeat(p.count)}${p.melds.map(meld).join('')}</div>`
 }
-function river(g,i,pick) {
+function river(g,i) {
   const p=g.players[i],last=g.last, list=p.river
-  return `<div class="river pos${i} ${list.length>18?'tight':''}">${list.map((t,k)=>tile(t,[(t.includes('*')?'declaration':''),(/[+=-]$/.test(t)?'claimed':''),(pick&&tileKey(t)===tileKey(pick)?'matching':''),(k===list.length-1&&last?.type==='discard'&&last.player===i?'latest':'')].join(' '))).join('')}</div>`
+  return `<div class="river pos${i} ${list.length>18?'tight':''}">${list.map((t,k)=>tile(t,[(t.includes('*')?'declaration':''),(/[+=-]$/.test(t)?'claimed':''),(k===list.length-1&&last?.type==='discard'&&last.player===i?'latest':'')].join(' '))).join('')}</div>`
 }
 function compass(g) {
   return `<div class="compass"><div class="inner"><div class="round">${title(g)}</div>
@@ -62,7 +62,7 @@ export function board(g,selected,riichi,prefs,busy){
   ${act('dora','<span>宝牌指示</span><span class="strip">'+series(g.dora)+'<span class="back"></span>'.repeat(5-g.dora.length)+'</span>','dora')}
   ${[1,2,3].map(i=>backs(g,i)).join('')}
   ${compass(g)}
-  ${[0,1,2,3].map(i=>river(g,i,g.hand[selected])).join('')}
+  ${[0,1,2,3].map(i=>river(g,i)).join('')}
   ${[0,1,2,3].map(i=>player(g,i)).join('')}
   ${g.furiten?'<div class="furiten">'+(g.tempFuriten?'同巡振听':'振听')+'</div>':''}
   ${controls(g,selected,riichi,busy)}
