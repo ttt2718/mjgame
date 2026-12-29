@@ -1,5 +1,5 @@
 import {lessons} from './lessons.js'
-import {icon,tile,tileName,series,meld,suits,winds} from './art.js'
+import {icon,tile,tileName,tileKey,series,meld,suits,winds} from './art.js'
 import {act,av,names,title,choices,strip,ranking,analysisDetail,waitsBox,num,modes,progress,taketile} from './ui.js'
 const number=i=>String(i+1).padStart(2,'0')
 const decisionName=d=>d?.model==='epsilon'?'Epsilon-Prism v760':d?'Mortal S42':'牌效分析'
@@ -57,6 +57,46 @@ export function historyPage(u) {
  }).join('')||`<div class="emptyState">${icon('replay',42)}<h3>暂无${u.onlyDiff?'不同选择':'记录'}</h3><p>每次切牌后自动保留，最多 80 手。</p>${act('tab:play','回到牌桌','gold')}</div>`}</div>
  <p class="sub">仅保存在这台设备上。AI 首选是一种参考，也可以结合你自己的顺位目标和风险判断。</p></section>`
 }
+// Observable trade-offs only. Never treat model scores as causal explanations.
+export function reviewReasons(r,a,you,ai){
+ if(!r.decision||!you||!ai)return ''
+ const reach=r.pick.type==='riichi',declare=!!r.best.riichi
+ const same=ai.tile===you.tile
+ if(same&&reach===declare)return ''
+ const pros=[],costs=[]
+ const compare=(delta,more,less)=>{if(delta)(delta>0?pros:costs).push(delta>0?more:less)}
+ if(same){
+  if(declare){pros.push('立直可增加一番，并有机会获得里宝牌');costs.push('需支付 1000 点供托，之后通常不能换牌')}
+  else{pros.push('暂不立直可保留改听和弃和的选择');costs.push('若没有其他役，默听不能荣和')}
+ }else{
+  const diff=ai.total-you.total
+  if(ai.shanten!==you.shanten){
+   (ai.shanten<you.shanten?pros:costs).push('从'+progress(you.shanten)+'变为'+progress(ai.shanten))
+  }else{
+   compare(diff,'多 '+diff+' 枚进张','少 '+(-diff)+' 枚进张')
+   if(ai.shanten===0&&ai.furiten!==you.furiten)compare(you.furiten?1:-1,'避免振听','会振听，不能荣和')
+  }
+  const bonus=t=>Number(t[1]==='0')+(r.state.dora||[]).filter(d=>taketile(d)===tileKey(t)).length
+  const gain=bonus(you.tile)-bonus(ai.tile)
+  compare(gain,'手中多保留 '+gain+' 枚宝牌（含赤宝牌）','手中少保留 '+(-gain)+' 枚宝牌（含赤宝牌）')
+  const risk=['现物','低','中','高']
+  const level=t=>t==='现物'?t:t+'危'
+  if(risk.includes(ai.danger)&&risk.includes(you.danger)){
+   const change='当前切牌风险估计从'+level(you.danger)+'变为'+level(ai.danger)
+   compare(risk.indexOf(you.danger)-risk.indexOf(ai.danger),change,change)
+  }
+  const safe=(a.rivals||[]).filter(p=>p.safe.includes(tileKey(you.tile))&&!p.safe.includes(tileKey(ai.tile)))
+  if(!declare&&safe.length&&r.state.hand.filter(t=>tileKey(t)===tileKey(you.tile)).length===1)
+   pros.push('留下的'+tileName(you.tile)+'对'+safe.map(p=>names[p.id]).join('、')+'是现物，后续可用于防守')
+  if(!pros.length&&ai.shanten===you.shanten){
+   const extra=ai.waits.filter(w=>!you.waits.some(v=>v.tile===w.tile))
+   if(extra.length)pros.push('保留了摸到'+extra.slice(0,3).map(w=>tileName(w.tile)).join('、')+'的进张机会')
+  }
+ }
+ const benefit=pros.slice(0,2).join('，')||'仅凭可见信息，无法判断模型偏好这手的原因'
+ const cost=costs.length?'。需要权衡的是，'+costs.slice(0,2).join('，'):''
+ return `<div class="reason"><strong>可能原因 · 牌面推测</strong><p>${pros.length?'按 AI 的打法，':''}${benefit}${cost}。</p></div>`
+}
 export function review(u){
  const r=u.reviews[u.review],a=u.ra
  if(!r)return ''
@@ -72,6 +112,7 @@ export function review(u){
  ${r.state.players[0].melds.map(meld).join('')}
  ${line('你的选择',r.pick.tile,r.pick.type==='riichi',picked,note)}
  ${line(r.decision?'AI 首选':'牌效首选',r.best.tile,r.best.riichi,best,r.decision?decisionName(r.decision)+' 综合评分最高。':'按当时的牌效分析排序。')}
+ ${reviewReasons(r,a,picked,best)}
  ${a?`${ranking(a,u.ri,'reviewrank')}${analysisDetail(a,u.ri)}`:'<p>正在复算…</p>'}
  <h3>当时的牌河</h3>${rivers(r.state)}`
 }
