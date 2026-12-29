@@ -14,6 +14,16 @@ const u={tab:'play',dialog:'',lesson:-1,answer:-1,done:get('done',{}),fromLesson
  manual:get('manual',{hand:[],dora:[],visible:[],which:'hand',wind:1,round:0}),mi:0,ma:null,
  stats:get('stats',{rounds:0,wins:0,loss:0,gain:0}),reviews:get('reviews',[]),onlyDiff:false,ri:0,ra:null,
  config:{mode:'south',difficulty:'epsilon',dealer:0},rival:1,side:'coach'}
+// A hand survives reload, multiple winners and final standings.
+let handId,handStart
+function trackHand(type,payload,save){
+ const start=save.start
+ const stamp=[start.round,start.hand,start.honba].join('/')
+ if(type==='restore')handId=payload.reviewId||legacyHand(start,g)
+ if(!handId||type==='new'||(type!=='restore'&&stamp!==handStart))handId=crypto.randomUUID()
+ handStart=stamp
+ save.reviewId=handId
+}
 let g=null,a=null,busy=false,riichi=false,selected=-1,timer,offline=false,rankIndex=0,scene=0
 let shell=false, models=null, durable=false, cacheReady=false
 const installProgress={epsilon:0,mortal:0},installTotal=13820790+43374780
@@ -92,6 +102,7 @@ function move(type,payload){
    const previous=g
    g=data.state
    const count=++scene
+   trackHand(type,payload,data.save)
    put('table',data.save)
    a=null;rankIndex=0;selected=-1;riichi=false
    if(type!=='restore'&&g.last?.type==='discard')sound('place')
@@ -122,10 +133,11 @@ function move(type,payload){
 function send(action){
  if(!action||busy)return
  if(['discard','riichi'].includes(action.type)){
+   const state=g,id=handId
    const record=analysis=>{
    const best=analysis?.rows[0]
    if(!best)return
-   u.reviews.unshift({label:title(g)+' · '+g.honba+' 本场',turn:g.players[0].river.length+1,state:g,pick:action,
+   u.reviews.unshift({handId:id,label:title(state)+' · '+state.honba+' 本场',turn:state.players[0].river.length+1,state,pick:action,
     decision:analysis.decision,best:{tile:best.tile,riichi:best.riichi},same:best.tile===action.tile&&best.riichi===(action.type==='riichi')})
    u.reviews.length=Math.min(u.reviews.length,80);put('reviews',u.reviews)
    }
@@ -285,7 +297,12 @@ function handle(k,v){
  const n=Number(v),m=u.manual
  switch(k) {
  case 'landscape':document.body.classList.toggle('landscape');header();return
- case 'tab':if(g)setTab(v);return
+ case 'handreview':
+   u.scope=handId;u.onlyDiff=false;u.settlement=true;return setTab('replay')
+ case 'allhands':u.scope=null;u.onlyDiff=false;u.settlement=false;return paint()
+ case 'group':u.scope=u.reviews[n].handId;u.onlyDiff=false;$('#main').scrollTop=0;return paint()
+ case 'tab':if(v==='replay'){u.scope=null;u.settlement=false;u.onlyDiff=false}
+   if(g)setTab(v);return
  case 'close':return open('')
  case 'retry':if(!busy)location.reload();return
  case 'skip':worker.postMessage({type:'skip'});return
@@ -342,8 +359,8 @@ function handle(k,v){
     m[m.which].push(v);sound('tap');break
  }
  case 'togglemiss':u.onlyDiff=!u.onlyDiff;return paint()
- case 'review':u.review=n;u.ri=0;u.ra=null;open('review')
-   return ask('review',{state:u.reviews[n].state,decision:u.reviews[n].decision},d=>{if(u.review===n){u.ra=d.analysis;paintDialog(true)}})
+ case 'review':if(!u.reviews[n])return;u.review=n;u.ri=0;u.ra=null;open('review')
+   return ask('review',{state:u.reviews[n].state,decision:u.reviews[n].decision},d=>{if(u.dialog==='review'&&u.review===n){u.ra=d.analysis;paintDialog(true)}})
  case 'reviewrank':u.ri=n;return paintDialog(true)
  default:return
  }
@@ -434,4 +451,23 @@ if('serviceWorker'in navigator){
 }
 header();loading()
 const save=get('table',null)
+// Older versions stored individual decisions without hand IDs. Group
+// contiguous turns and link an active legacy save only on a matching log.
+let older,group
+for(const r of [...u.reviews].reverse()){
+ if(!r.handId){
+  if(!older||older.label!==r.label||older.turn>=r.turn)group=crypto.randomUUID()
+  r.handId=group
+ }
+ older=r;group=r.handId
+}
+if(older)put('reviews',u.reviews)
+function legacyHand(h,game){
+ if(!older)return
+
+ const s=older.state
+ const discards=(game.discards||[]).map(d=>d.tile)
+ const prefix=[...(s.discards||[]).map(d=>d.tile),older.pick.tile]
+ if(s.round===h.round&&s.handNo===h.hand+1&&s.honba===h.honba&&prefix.length>=2&&prefix.every((t,i)=>t===discards[i]))return older.handId
+}
 move(save?'restore':'new',save||u.config)

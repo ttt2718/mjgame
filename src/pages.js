@@ -45,17 +45,31 @@ export function manual(u) {
  ${a?`<p class="sub">${a.decision?decisionName(a.decision)+' · 首巡模拟，四家均为 25,000 点，无牌河。':'牌效分析 · 仅依据录入牌面。'}</p><p>${a.advice}</p>${ranking(a,u.mi,'manualrank')}${analysisDetail(a,u.mi)}`:`<div class="emptyState">${icon('scan',46)}<h3>${m.hand.length} / 14 张</h3><p>${u.maError||(m.hand.length<13?'再录入 '+(13-m.hand.length)+' 张，开始计算进张。':'正在分析…')}</p></div>`}
  </div></div></section>`
 }
+function reviewList(u){
+ const items=u.reviews.map((r,i)=>({r,i})).filter(({r})=>(!u.scope||r.handId===u.scope)&&(!u.onlyDiff||!r.same))
+ return u.scope?items.reverse():items
+}
 export function historyPage(u) {
- const s=u.stats
- return `<section class="page narrow"><div class="banner"><div><small>REVIEW</small><h1>实战复盘</h1><p>按出牌当时可见的信息，逐手对比。</p></div></div>
- <div class="stats sheet">${[['完成局数',s.rounds],['和牌',s.wins],['放铳',s.loss],['累计得点',(s.gain>0?'+':'')+num(s.gain)]].map(([n,v])=>`<div><b>${v}</b><span>${n}</span></div>`).join('')}</div>
- <div class="between"><h3>最近出牌</h3>${act('togglemiss',u.onlyDiff?'查看全部':'只看与首选不同','secondary')}</div>
- <div class="sheet reviewlist">${u.reviews.map((r,i)=>{
-    if(u.onlyDiff&&r.same)return ''
-    return act('review:'+i,`<span class="reviewhead">${r.label} · 第 ${r.turn} 巡<small>${r.same?'与首选一致':'有其他选择'}</small></span>
-    <span>你切 ${tile(r.pick.tile)} ${r.pick.type==='riichi'?'立直':''}</span><span>AI 首选 ${tile(r.best.tile)} ${r.best.riichi?'立直':''}</span>${icon('right',15)}`,'reviewrow')
- }).join('')||`<div class="emptyState">${icon('replay',42)}<h3>暂无${u.onlyDiff?'不同选择':'记录'}</h3><p>每次切牌后自动保留，最多 80 手。</p>${act('tab:play','回到牌桌','gold')}</div>`}</div>
- <p class="sub">仅保存在这台设备上。AI 首选是一种参考，也可以结合你自己的顺位目标和风险判断。</p></section>`
+ const s=u.stats,hand=u.reviews.find(r=>r.handId===u.scope)
+ const items=reviewList(u)
+ let last
+ return `<section class="page narrow"><div class="banner"><div><small>REVIEW</small><h1>${u.scope?hand?.label||'本局复盘':'实战复盘'}</h1>
+ ${u.scope?`<div class="buttons">${act('tab:play',u.settlement?'返回结算':'返回牌桌','gold')}${act('allhands','全部记录','secondary')}</div>`:'<p>按出牌当时可见的信息，逐手对比。</p>'}</div></div>
+ ${u.scope?'':`<div class="stats sheet">${[['完成局数',s.rounds],['和牌',s.wins],['放铳',s.loss],['累计得点',(s.gain>0?'+':'')+num(s.gain)]].map(([n,v])=>`<div><b>${v}</b><span>${n}</span></div>`).join('')}</div>`}
+ <div class="between"><h3>${u.scope?'本局出牌 · '+items.length+' 手':'最近出牌'}</h3>${act('togglemiss',u.onlyDiff?'查看全部':'只看与首选不同','secondary')}</div>
+ <div class="sheet reviewlist">${items.map(({r,i})=>{
+    const group=!u.scope&&last!==r.handId?act('group:'+i,`<b>${r.label}</b><span>单局复盘 ›</span>`,'setting'):''
+    last=r.handId
+    return group+act('review:'+i,`<span class="reviewhead">第 ${r.turn} 巡<small>${r.same?'与首选一致':'有其他选择'}</small></span>
+    <span>你切 ${tile(r.pick.tile)} ${r.pick.type==='riichi'?'立直':''}</span><span>${r.decision?'AI':'牌效'}首选 ${tile(r.best.tile)} ${r.best.riichi?'立直':''}</span>${icon('right',15)}`,'reviewrow')
+ }).join('')||`<div class="emptyState">${icon('replay',42)}<h3>${u.onlyDiff?'没有不同选择':u.scope?'本局暂无可复盘的出牌':'暂无记录'}</h3></div>`}</div>
+ <p class="sub">本机保留最近 80 手出牌。AI 首选仅供参考。</p></section>`
+}
+function turnNav(u){
+ const list=reviewList(u),at=list.findIndex(x=>x.i===u.review)
+ if(at<0)return ''
+ const link=(idx,label)=>list[idx]?act('review:'+list[idx].i,label,'secondary'):'<span></span>'
+ return `<div class="between">${link(at-1,'上一手')}${act('close','回到列表','secondary')}${link(at+1,'下一手')}</div>`
 }
 // Observable trade-offs only. Never treat model scores as causal explanations.
 export function reviewReasons(r,a,you,ai){
@@ -108,7 +122,7 @@ export function review(u){
  const tied=peers.some(row=>row!==picked&&row.total===picked?.total)
  const note=widest?'同向听中进张'+(tied?'并列':'')+'最多':picked?.reason
  const line=(label,t,reach,row,detail)=>`<div class="reason"><strong>${label} · ${reach?'立直切':''}${tileName(t)}${row?' ｜ '+progress(row.shanten)+' · '+row.total+' 枚进张':''}</strong>${detail?`<p>${detail}</p>`:''}</div>`
- return `<h3>${r.label} · 第 ${r.turn} 巡</h3>${strip(r.state.hand)}
+ return `${u.scope?turnNav(u):''}<h3>${r.label} · 第 ${r.turn} 巡</h3>${strip(r.state.hand)}
  ${r.state.players[0].melds.map(meld).join('')}
  ${line('你的选择',r.pick.tile,r.pick.type==='riichi',picked,note)}
  ${line(r.decision?'AI 首选':'牌效首选',r.best.tile,r.best.riichi,best,r.decision?decisionName(r.decision)+' 综合评分最高。':'按当时的牌效分析排序。')}
@@ -135,5 +149,5 @@ export function outcome(g) {
  const net=r?r.delta[i]:e.points[i]
  return `<div class="scorerow">${av(i)}<strong>${names[i]}</strong><small>${e?'第 '+e.rank[i]+' 名':r.from===i?'放铳':r.winner===i?r.name:r.tenpai.includes(i)?'听牌':''}</small><b>${num(scores[i])}</b><span class="${net>0?'positive':net<0?'negative':''}">${net>0?'+':''}${num(net)}${e?'pt':''}</span></div>`
  }).join('')}
- <div class="buttons">${act('tab:replay','复盘','secondary')}${act(r?'next':'new',r?r.more?'下一家和牌':'继续':'再来一场','gold')}</div></div>`
+ <div class="buttons">${act('handreview','复盘本局','secondary')}${act(r?'next':'new',r?r.more?'下一家和牌':'继续':'再来一场','gold')}</div></div>`
 }
