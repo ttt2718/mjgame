@@ -1,4 +1,4 @@
-import {callBuffer,readyCue} from './riichi.js'
+import {playCall,readyCue} from './riichi.js'
 import {icon,tile,tileName,tileKey,series,suits,tileDefs,logo,winds} from './art.js'
 import {act,names,title,choices,strip,ranking,analysisDetail,readBoard,num,modes,progress,taketile,board,actionFor,waitsBox,labels} from './ui.js'
 import {school,manual,historyPage,review,rivers,outcome} from './pages.js'
@@ -113,33 +113,8 @@ function loading(value=0){
   $('#installpct').textContent=value===100?'正在启动模型…':value+'%'
  }
 }
-let audio,master,localCall,announcement,callUntil=0
-function announce(){
- const fallback=()=>{
-  if(!prefs.sound||!audio||performance.now()>callUntil)return
-  const src=audio.createBufferSource()
-  src.buffer=localCall??=callBuffer(audio)
-  src.connect(master);src.start()
- }
- const synth=window.speechSynthesis
- const voice=synth?.getVoices().find(v=>v.localService&&/^ja[-_]/i.test(v.lang))
- if(!voice){fallback();return}
- const line=new SpeechSynthesisUtterance('リーチ！')
- line.voice=voice;line.lang='ja-JP';line.volume=1;line.pitch=1.15;line.rate=.99
- let started=false
- line.onstart=()=>{started=true}
- line.onerror=()=>{if(announcement===line&&!started){announcement=null;fallback()}}
- announcement=line
- synth.speak(line)
- setTimeout(()=>{
-  if(!started&&announcement===line){
-   announcement=null;synth.cancel();fallback()
-  }
- },220)
-}
+let audio,master,callUntil=0
 function muteTable(){
- announcement=null
- window.speechSynthesis?.cancel()
  if(master)master.gain.value=0
 }
 function notice(before,after,type){
@@ -147,7 +122,7 @@ function notice(before,after,type){
  const d=after.last
  if(d?.type==='discard'&&d.riichi&&after.discards.length>(before?.discards?.length||0)){
   callUntil=performance.now()+1050
-  sound('reach')
+  sound('reach',d.player)
   const board=$('.board')
   if(board&&u.tab==='play'){
    const banner=document.createElement('div')
@@ -158,14 +133,14 @@ function notice(before,after,type){
   }
  }else if(after.phase==='discard'&&after.actions.some(a=>a.type==='riichi'))sound('ready')
 }
-function sound(kind){
+function sound(kind,player){
  if(!prefs.sound)return
  try{
    audio??=new (window.AudioContext||window.webkitAudioContext)()
    if(!master){master=audio.createGain();master.connect(audio.destination)}
    if(audio.state!=='running')audio.resume().catch(()=>{})
    if(kind==='ready')return readyCue(audio,master)
-   if(kind==='reach')return announce()
+   if(kind==='reach')return playCall(audio,master,player,callUntil)
    if(!kind)return
    const d=kind==='place'?.09:.045
    const b=audio.createBuffer(1,Math.floor(audio.sampleRate*d),audio.sampleRate),arr=b.getChannelData(0)
