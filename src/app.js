@@ -14,6 +14,73 @@ const u={tab:'play',dialog:'',lesson:-1,answer:-1,done:get('done',{}),fromLesson
  manual:get('manual',{hand:[],dora:[],visible:[],which:'hand',wind:1,round:0}),mi:0,ma:null,
  stats:get('stats',{rounds:0,wins:0,loss:0,gain:0}),reviews:get('reviews',[]),onlyDiff:false,ri:0,ra:null,
  config:{mode:'south',difficulty:'epsilon',dealer:0},rival:1,side:'coach'}
+// Only compact scores go in the save. Review snapshots never contain the wall.
+u.career=get('career',{matches:[],places:[0,0,0,0]})
+let match,archiveDB
+function archive(id,rows){
+ if(!archiveDB)archiveDB=new Promise((resolve,reject)=>{
+   const req=indexedDB.open('queyan-hand-reviews',1)
+   req.onupgradeneeded=()=>req.result.createObjectStore('hands')
+   req.onsuccess=()=>resolve(req.result)
+   req.onerror=()=>reject(req.error)
+ })
+ return archiveDB.then(db=>new Promise((resolve,reject)=>{
+   const tx=db.transaction('hands',rows===undefined?'readonly':'readwrite')
+   const s=tx.objectStore('hands')
+   const request=rows===undefined?s.get(id):rows===null?s.delete(id):s.put(rows,id)
+   tx.oncomplete=()=>resolve(request.result)
+   tx.onabort=()=>reject(tx.error)
+ }))
+}
+function forgetMatch(m){
+ for(const h of m?.hands||[])archive(h.id,null).catch(()=>{})
+}
+function trackMatch(type,payload,save){
+ if(type==='new'&&match&&!match.rank)forgetMatch(match)
+ if(type==='restore'||type==='new'||!match)
+  match=type==='restore'&&payload.matchReview||{id:crypto.randomUUID(),hands:[],partial:type==='restore'}
+ if(g.mode!=='south')return
+ const r=g.result
+ if(r){
+   let h=match.hands.find(x=>x.id===handId)
+   if(!h){
+    h={id:handId,label:title(g)+' · '+save.start.honba+' 本场',results:[]}
+    match.hands.push(h)
+   }
+   const text=(r.winner==null?'':names[r.winner]+' ')+r.name
+   if(!h.results.includes(text))h.results.push(text)
+   h.win=!!(h.win||r.winner===0)
+   h.loss=!!(h.loss||r.from===0)
+   h.score=r.scores[0];h.delta=h.score-save.start.scores[0]
+   const rows=u.reviews.filter(x=>x.handId===handId)
+   h.count=rows.length;h.diff=rows.filter(x=>!x.same).length
+   archive(h.id,rows).catch(()=>toast('单局存档失败，仍可查看最近出牌'))
+ }
+ if(g.end&&!match.rank){
+   match.rank=g.end.rank[0];match.scores=g.end.scores;match.date=new Date().toLocaleDateString('zh-CN')
+   const c=u.career
+   if(!c.matches.some(m=>m.id===match.id)){
+    c.places[match.rank-1]++
+    c.matches.unshift(match)
+    if(c.matches.length>20)forgetMatch(c.matches.pop())
+    put('career',c)
+   }
+ }
+ save.matchReview=match
+}
+function showMatch(m,settlement){
+ u.match=m;u.archive=null;u.scope=null;u.onlyDiff=false;u.settlement=settlement
+ setTab('replay')
+}
+async function showRound(h){
+ if(!h)return
+ const rows=await archive(h.id).catch(()=>null)
+ if(u.tab!=='replay'||!u.match?.hands.includes(h))return
+ u.archive=rows||u.reviews.filter(x=>x.handId===h.id)
+ u.scope=h.id;u.onlyDiff=false
+ if(u.archive.length<h.count)toast('本机仅保留了部分出牌')
+ $('#main').scrollTop=0;paint()
+}
 // A hand survives reload, multiple winners and final standings.
 let handId,handStart
 function trackHand(type,payload,save){
@@ -103,6 +170,7 @@ function move(type,payload){
    g=data.state
    const count=++scene
    trackHand(type,payload,data.save)
+   trackMatch(type,payload,data.save)
    put('table',data.save)
    a=null;rankIndex=0;selected=-1;riichi=false
    if(type!=='restore'&&g.last?.type==='discard')sound('place')
@@ -224,7 +292,7 @@ function dialogContent(){
  <p class="sub">开始后会替换当前牌局，保留已记录的复盘与进度。</p>${act('start','开始对局','gold wide')}`]
  case 'settings':return ['设置',`<p class="sub">${models?.epsilon.loaded?'Epsilon v760 已启动':'Epsilon 未启动'} · ${models?.mortal.loaded?'Mortal S42 已启动':'Mortal 未启动'} · ${offline?'双模型离线就绪':'正在检查离线安装'}</p><h3>前五推荐引擎</h3>${choices('recommendModel',{epsilon:'Epsilon-Prism',mortal:'Mortal S42'},prefs.recommendModel)}<p class="sub">对手与推荐分别保存。切换推荐后按当前公开信息重新计算。</p><h3>对手出牌速度</h3>${choices('speed',{slow:'慢速',standard:'标准',fast:'快速'},prefs.speed)}
  ${[['sound','牌桌音效'],['toggle','实时 AI 推荐'],['doraSwitch','高亮手中宝牌']].map(([k,t],i)=>act(k,t+'<i class="switch '+([prefs.sound,prefs.liveHints,prefs.dora][i]?'on':'')+'"></i>','setting')).join('')}
- ${act('help','打法与规则'+icon('right',17),'setting')}${act('method','AI 如何判断'+icon('right',17),'setting')}${act('offline','安装与离线使用'+icon('right',17),'setting')}
+ ${act('tab:replay','生涯复盘'+icon('right',17),'setting')}${act('help','打法与规则'+icon('right',17),'setting')}${act('method','AI 如何判断'+icon('right',17),'setting')}${act('offline','安装与离线使用'+icon('right',17),'setting')}
  <p class="sub">雀研 2.1 · 本机存档<br>Epsilon-Prism v760 © KoutaChan（MIT 权重，GPL-3.0 推理移植）；Mortal © Equim · S42 权重由 haor 训练，使用 xzhe121 转换版。<a href="https://github.com/ttt2718/mjgame" target="_blank" rel="noopener">完整源代码</a> · <a href="./LICENSE.AGPL.txt" target="_blank" rel="noopener">AGPLv3+</a> · <a href="./NOTICE.txt" target="_blank" rel="noopener">模型与依赖许可</a><br>牌桌规则和标准、强档基于 Satoshi Kobayashi 的 majiang-core 和 majiang-ai。<a href="./LICENSE-majiang.txt" target="_blank" rel="noopener">MIT 许可</a></p>`]
  case 'offline':return ['安装到 iPhone',`<h3>${offline?'Epsilon 与 Mortal 已缓存，可离线切换':!cacheReady?'正在下载并校验两套模型':!durable?'模型运行中，缓存不完整':'两套模型尚未全部缓存'}</h3>
  ${!offline?'<p>请确保有足够的可用空间，联网重试。存档会自动恢复，已校验的分块会保留。</p>'+act('retry','重新加载模型','gold wide'):''}
@@ -297,11 +365,16 @@ function handle(k,v){
  const n=Number(v),m=u.manual
  switch(k) {
  case 'landscape':document.body.classList.toggle('landscape');header();return
+ case 'matchend':return showMatch(match,true)
+ case 'match':return showMatch(u.career.matches[n],false)
+ case 'matchhand':return showRound(u.match.hands[n])
+ case 'backmatch':return showMatch(u.match,u.settlement)
  case 'handreview':
+   u.match=null;u.archive=null
    u.scope=handId;u.onlyDiff=false;u.settlement=true;return setTab('replay')
- case 'allhands':u.scope=null;u.onlyDiff=false;u.settlement=false;return paint()
- case 'group':u.scope=u.reviews[n].handId;u.onlyDiff=false;$('#main').scrollTop=0;return paint()
- case 'tab':if(v==='replay'){u.scope=null;u.settlement=false;u.onlyDiff=false}
+ case 'allhands':u.match=null;u.archive=null;$('#main').scrollTop=0;u.scope=null;u.onlyDiff=false;u.settlement=false;return paint()
+ case 'group':u.scope=(u.archive||u.reviews)[n].handId;u.onlyDiff=false;$('#main').scrollTop=0;return paint()
+ case 'tab':if(v==='replay'){u.match=null;u.archive=null;u.scope=null;u.settlement=false;u.onlyDiff=false}
    if(g)setTab(v);return
  case 'close':return open('')
  case 'retry':if(!busy)location.reload();return
@@ -359,8 +432,8 @@ function handle(k,v){
     m[m.which].push(v);sound('tap');break
  }
  case 'togglemiss':u.onlyDiff=!u.onlyDiff;return paint()
- case 'review':if(!u.reviews[n])return;u.review=n;u.ri=0;u.ra=null;open('review')
-   return ask('review',{state:u.reviews[n].state,decision:u.reviews[n].decision},d=>{if(u.dialog==='review'&&u.review===n){u.ra=d.analysis;paintDialog(true)}})
+ case 'review':if(!(u.archive||u.reviews)[n])return;u.review=n;u.ri=0;u.ra=null;open('review')
+   return ask('review',{state:(u.archive||u.reviews)[n].state,decision:(u.archive||u.reviews)[n].decision},d=>{if(u.dialog==='review'&&u.review===n){u.ra=d.analysis;paintDialog(true)}})
  case 'reviewrank':u.ri=n;return paintDialog(true)
  default:return
  }
