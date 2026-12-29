@@ -113,24 +113,41 @@ function loading(value=0){
   $('#installpct').textContent=value===100?'正在启动模型…':value+'%'
  }
 }
-let audio,master,callUntil=0
+let audio,master,callUntil=0,pendingWin=null
 function muteTable(){
  if(master)master.gain.value=0
 }
+function banner(player,label){
+ const board=$('.board')
+ if(!board||u.tab!=='play')return
+ const el=document.createElement('div')
+ el.className='reachBanner';el.setAttribute('role','status')
+ el.innerHTML=`<small>${winds[g.players[player].wind]}家 · ${names[player]}</small><b>${label}</b>`
+ board.appendChild(el)
+ setTimeout(()=>el.remove(),1080)
+}
 function notice(before,after,type){
- if(type==='restore'||after.result||after.end)return
+ if(type==='restore'||after.end)return
+ if(after.result){
+  const r=after.result
+  if(pendingWin===r){
+   banner(r.winner,r.name)
+   callUntil=performance.now()+1050
+   sound(r.type,r.winner)
+   setTimeout(()=>{
+    if(g===after&&pendingWin===r){
+     pendingWin=null
+     if(u.tab==='play'&&!u.dialog)paintDialog()
+    }
+   },1100)
+  }
+  return
+ }
  const d=after.last
  if(d?.type==='discard'&&d.riichi&&after.discards.length>(before?.discards?.length||0)){
   callUntil=performance.now()+1050
   sound('reach',d.player)
-  const board=$('.board')
-  if(board&&u.tab==='play'){
-   const banner=document.createElement('div')
-   banner.className='reachBanner';banner.setAttribute('role','status')
-   banner.innerHTML=`<small>${winds[after.players[d.player].wind]}家 · ${names[d.player]}</small><b>立直</b>`
-   board.appendChild(banner)
-   setTimeout(()=>banner.remove(),1080)
-  }
+  banner(d.player,'立直')
  }else if(after.phase==='discard'&&after.actions.some(a=>a.type==='riichi'))sound('ready')
 }
 function sound(kind,player){
@@ -140,7 +157,7 @@ function sound(kind,player){
    if(!master){master=audio.createGain();master.connect(audio.destination)}
    if(audio.state!=='running')audio.resume().catch(()=>{})
    if(kind==='ready')return readyCue(audio,master)
-   if(kind==='reach')return playCall(audio,master,player,callUntil)
+   if(['reach','ron','tsumo'].includes(kind))return playCall(audio,master,player,callUntil,kind)
    if(!kind)return
    const d=kind==='place'?.09:.045
    const b=audio.createBuffer(1,Math.floor(audio.sampleRate*d),audio.sampleRate),arr=b.getChannelData(0)
@@ -196,7 +213,8 @@ function move(type,payload){
    trackMatch(type,payload,data.save)
    put('table',data.save)
    a=null;rankIndex=0;selected=-1;riichi=false
-   if(type!=='restore'&&g.last?.type==='discard')sound('place')
+   pendingWin=type!=='restore'&&['ron','tsumo'].includes(g.result?.type)?g.result:null
+   if(type!=='restore'&&!g.result&&g.last?.type==='discard')sound('place')
    if(g.result&&type!=='restore'){
      const s=u.stats,r=g.result
      if(!r.more)s.rounds++
@@ -397,7 +415,7 @@ function dialogContent(){
 function paintDialog(keep=false){
  const layer=$('#layer')
  const y=keep?$('.modal')?.scrollTop||0:0
- const result=!u.dialog&&u.tab==='play'&&(g?.result||g?.end)
+ const result=!pendingWin&&!u.dialog&&u.tab==='play'&&(g?.result||g?.end)
  if(!u.dialog&&!result){layer.innerHTML='';return}
  const [heading,content]=result?['',outcome(g)]:dialogContent()
  layer.innerHTML=`<div class="shade" ${result?'':'data-do="close"'}></div><section role="dialog" aria-modal="true" aria-label="${heading||'结算'}" class="modal ${u.dialog==='coach'?'coachdial':''}">${result?'':`<div class="between modalhead"><h2>${heading}</h2>${act('close',icon('close',20),'icon','关闭')}</div>`}${content}</section>`
